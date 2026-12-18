@@ -273,6 +273,11 @@
     <string name="use_live_map">لائیو نقشہ استعمال کریں</string>
     <string name="use_live_map_sub">بند کا مطلب صرف پیغامات، ہمیشہ مفت</string>
     <string name="link_phone">فون جوڑیں</string>
+    <string name="unlink_delete">لنک ختم کریں اور لائیو ڈیٹا مٹائیں</string>
+    <string name="unlink_delete_sub">اس فون کا نام اور نمبر لائیو نقشے کے سرور سے ہٹا دیتا ہے</string>
+    <string name="unlink_confirm">یہ فون لائیو نقشہ استعمال کرنا بند کر دے گا، اور اس کا نام، نمبر اور اکاؤنٹ سرور سے مٹ جائیں گے۔ پیغام چلتے رہیں گے۔</string>
+    <string name="unlink_yes">مٹائیں</string>
+    <string name="unlink_failed">سرور سے رابطہ نہیں ہو سکا۔ انٹرنیٹ کے ساتھ دوبارہ کوشش کریں۔</string>
     <string name="built_texts_only">خیریت کا یہ ورژن صرف پیغامات والا ہے: ہمیشہ مفت، کوئی سرور نہیں۔</string>
     <string name="access_title">خیریت آسان بنائیں</string>
     <string name="seeing">دیکھنا</string>

@@ -44,10 +44,12 @@ For the live map:
 
 1. Create a Firebase project on the free Spark plan and turn on Firestore and Anonymous Auth. Put `google-services.json` in `app/`. The build sees the file and turns live mode on (`BuildConfig.HAS_FIREBASE`).
 2. Deploy `firestore.rules`.
-3. Add `MAPS_API_KEY=...` to `local.properties`. Use a key restricted to this app, with the Maps SDK for Android and the Geocoding API enabled.
+3. Add `MAPS_API_KEY=...` to `local.properties`. Create the key in a **separate** Google Cloud project that has billing (see PUBLISHING.md, step 3), restricted to this app, with the Maps SDK for Android and the Geocoding API enabled.
 
-## Before publishing
+## Publishing
 
-- Google Play only allows SMS permissions for some app types. A family-safety app that answers by SMS has to apply through the Permissions Declaration Form.
+Everything left to do, step by step, is in **[PUBLISHING.md](PUBLISHING.md)**: accounts, keys and secrets, the Firebase and Maps setup, phone testing, and Play Console. The store texts and the answers for Play's forms are in `store/`. The privacy policy pages are in `site/` and are hosted free with `firebase deploy --only hosting`.
+
+Notes:
 - QR pairing from the design isn't built. Phones link by typing a 6-number code.
-- The app compiles and passes lint and the core tests. It hasn't been run on a phone yet.
+- The app compiles, a signed release bundle builds, and it passes lint and the core tests. It hasn't been run on a phone yet.

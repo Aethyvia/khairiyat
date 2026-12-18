@@ -10,7 +10,9 @@ service cloud.firestore {
     match /pairCodes/{code} {
       allow get: if signedIn() && resource.data.expiresAt > request.time.toMillis();
       allow create: if signedIn() && request.resource.data.memberId == request.auth.uid;
-      allow list, update, delete: if false;
+      // Whoever used the code deletes it straight away. A TTL policy on "expireAt" catches the rest.
+      allow delete: if signedIn();
+      allow list, update: if false;
     }
 
     // The shared count of today's writes, so every phone can stop before the free plan's limit.

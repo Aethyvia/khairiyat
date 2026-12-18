@@ -1,0 +1,5 @@
+# Copy to local.properties (git ignores it).
+# Path to the Android SDK (Android Studio fills this in for you).
+sdk.dir=/path/to/Android/sdk
+# Google Maps key, restricted to Android apps with package app.khairiyat and your SHA-1 fingerprints.
+MAPS_API_KEY=

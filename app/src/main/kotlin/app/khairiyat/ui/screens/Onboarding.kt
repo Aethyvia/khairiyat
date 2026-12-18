@@ -198,24 +198,24 @@ fun RoleScreen(nav: NavController) {
     }
 }
 
-/** Picks a phone number from contacts. Returns name and number. */
+/**
+ * Picks a phone number from contacts. Returns name and number. Uses the system picker, which
+ * shares only the chosen number, so the app never needs permission to read all contacts.
+ */
 @Composable
 fun rememberContactPicker(onPicked: (String, String) -> Unit): () -> Unit {
     val ctx = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        val id = ctx.contentResolver.query(uri, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0) to it.getString(1) else null
-        } ?: return@rememberLauncherForActivityResult
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         ctx.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?", arrayOf(id.first), null,
-        )?.use { if (it.moveToFirst()) onPicked(id.second ?: "", it.getString(0)) }
+            uri, arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            null, null, null,
+        )?.use { if (it.moveToFirst()) onPicked(it.getString(0) ?: "", it.getString(1) ?: "") }
     }
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) launcher.launch(null) }
     return {
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) launcher.launch(null)
-        else perm.launch(Manifest.permission.READ_CONTACTS)
+        runCatching {
+            launcher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+        }
     }
 }
 

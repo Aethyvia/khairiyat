@@ -273,6 +273,11 @@
     <string name="use_live_map">Use the live map</string>
     <string name="use_live_map_sub">Off means texts only, free forever</string>
     <string name="link_phone">Link a phone</string>
+    <string name="unlink_delete">Unlink and delete live data</string>
+    <string name="unlink_delete_sub">Removes this phone\'s name and number from the live map server</string>
+    <string name="unlink_confirm">This phone stops using the live map, and its name, number and account are deleted from the server. Texts keep working.</string>
+    <string name="unlink_yes">Delete</string>
+    <string name="unlink_failed">Couldn\'t reach the server. Try again with internet.</string>
     <string name="built_texts_only">This copy of Khairiyat is texts only: free forever, no server.</string>
     <string name="access_title">Make Khairiyat easier</string>
     <string name="seeing">Seeing</string>

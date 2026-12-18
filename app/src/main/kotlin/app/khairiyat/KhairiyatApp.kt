@@ -51,6 +51,7 @@ class KhairiyatApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        runCatching { AppCheckSetup.install(this) }
         graph = AppGraph(this)
         Notifications.createChannels(this)
         DailyCheckWorker.schedule(this)

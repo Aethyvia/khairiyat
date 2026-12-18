@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -143,6 +148,29 @@ fun LiveStatusScreen(nav: NavController) {
                 scope.launch { g.settings.update { it.copy(plan = if (it.plan == Plan.TEXTS_ONLY) Plan.LIVE_UNTIL_LIMIT else Plan.TEXTS_ONLY) } }
             })
             if (s.role.shares && s.plan == Plan.LIVE_UNTIL_LIMIT) NavRow(stringResource(R.string.link_phone), null, { nav.navigate("pair_edit") }, KIcons.Wifi)
+            if (s.linked) {
+                var confirm by remember { mutableStateOf(false) }
+                var failed by remember { mutableStateOf(false) }
+                NavRow(stringResource(R.string.unlink_delete), stringResource(R.string.unlink_delete_sub), { confirm = true }, KIcons.Close)
+                if (failed) Note(stringResource(R.string.unlink_failed), KIcons.Warning, bg = K.c.white)
+                if (confirm) AlertDialog(
+                    onDismissRequest = { confirm = false },
+                    title = { Text(stringResource(R.string.unlink_delete)) },
+                    text = { Text(stringResource(R.string.unlink_confirm)) },
+                    confirmButton = {
+                        TextButton({
+                            confirm = false
+                            scope.launch {
+                                failed = runCatching { g.firebase?.leaveFamily(s.familyId) }.isFailure
+                                if (!failed) g.settings.update { st ->
+                                    st.copy(familyId = null, plan = Plan.TEXTS_ONLY, people = st.people.map { it.copy(liveMemberId = null) })
+                                }
+                            }
+                        }) { Text(stringResource(R.string.unlink_yes)) }
+                    },
+                    dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
+                )
+            }
         } else {
             Note(stringResource(R.string.built_texts_only), KIcons.Sms, bg = K.c.white)
         }

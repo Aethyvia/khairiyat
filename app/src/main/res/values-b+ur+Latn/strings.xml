@@ -273,6 +273,11 @@
     <string name="use_live_map">Live naqsha istemal karein</string>
     <string name="use_live_map_sub">Band ka matlab sirf messages, hamesha muft</string>
     <string name="link_phone">Phone jorein</string>
+    <string name="unlink_delete">Link khatam karein aur live data mitayein</string>
+    <string name="unlink_delete_sub">Is phone ka naam aur number live map ke server se hata deta hai</string>
+    <string name="unlink_confirm">Yeh phone live map istemal karna band kar dega, aur is ka naam, number aur account server se mit jayenge. Messages chalte rahenge.</string>
+    <string name="unlink_yes">Mitayein</string>
+    <string name="unlink_failed">Server se rabta nahi ho saka. Internet ke saath dobara koshish karein.</string>
     <string name="built_texts_only">Khairiyat ka yeh version sirf messages wala hai: hamesha muft, koi server nahi.</string>
     <string name="access_title">Khairiyat aasan banayein</string>
     <string name="seeing">Dekhna</string>

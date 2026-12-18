@@ -11,6 +11,7 @@ import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.respond.LiveRequest
 import app.khairiyat.core.respond.LiveUplink
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -100,6 +101,18 @@ class FirebaseLive(private val quota: QuotaGuard) {
 
     data class Linked(val familyId: String, val memberId: String, val name: String, val phone: String)
 
+    private fun expireIn(seconds: Long) = Timestamp(java.util.Date(System.currentTimeMillis() + seconds * 1000))
+
+    /**
+     * "Unlink and delete": removes this phone's name and number from the family and deletes its
+     * anonymous Firebase account. Live sessions expire by themselves (see expireAt). Texts keep working.
+     */
+    suspend fun leaveFamily(familyId: String?) {
+        val user = auth.currentUser ?: return
+        if (familyId != null) guard { family(familyId).collection("members").document(user.uid).delete() }
+        guard { user.delete() }
+    }
+
     /** On Mum's phone: makes a 6-digit code the other phone types in. */
     suspend fun createPairCode(familyId: String?, myName: String, myPhone: String): Pair<String, String> {
         val me = uid()
@@ -111,6 +124,8 @@ class FirebaseLive(private val quota: QuotaGuard) {
             db.collection("pairCodes").document(code).set(mapOf(
                 "familyId" to fid, "memberId" to me, "name" to myName, "phone" to myPhone,
                 "expiresAt" to Instant.now().plusSeconds(15 * 60).toEpochMilli(),
+                // For a Firestore TTL policy on "expireAt": Firebase deletes the code by itself.
+                "expireAt" to expireIn(15 * 60),
             ))
         }
         return code to fid
@@ -123,6 +138,8 @@ class FirebaseLive(private val quota: QuotaGuard) {
         if (!snap.exists() || (snap.getLong("expiresAt") ?: 0) < System.currentTimeMillis()) return null
         val fid = snap.getString("familyId") ?: return null
         guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone)) }
+        // Used once: delete it now rather than leave a name and number behind.
+        runCatching { guard(5_000) { db.collection("pairCodes").document(code.filter(Char::isDigit)).delete() } }
         return Linked(fid, snap.getString("memberId")!!, snap.getString("name") ?: "", snap.getString("phone") ?: "")
     }
 
@@ -148,6 +165,8 @@ class FirebaseLive(private val quota: QuotaGuard) {
                 ref.set(mapOf(
                     "from" to me, "to" to person.liveMemberId, "status" to "requested",
                     "createdAt" to FieldValue.serverTimestamp(),
+                    // For a Firestore TTL policy on "expireAt": old sessions are deleted after a day.
+                    "expireAt" to expireIn(24 * 3600),
                 ))
             }
             // Book the whole session against the shared count up front.

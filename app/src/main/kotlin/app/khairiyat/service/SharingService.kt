@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.net.Uri
 import android.os.BatteryManager
 import androidx.core.app.ServiceCompat
@@ -54,10 +55,15 @@ class SharingService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
-        ServiceCompat.startForeground(
-            this, Notifications.SHARING_ID, Notifications.sharing(this, graph.settings.flow.value),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
-        )
+        // Android 14+ refuses a location service started in the background (at boot, say) unless
+        // location is allowed all the time. Then just stop: the next request or app open starts it again.
+        val started = runCatching {
+            ServiceCompat.startForeground(
+                this, Notifications.SHARING_ID, Notifications.sharing(this, graph.settings.flow.value),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
+            )
+        }.isSuccess
+        if (!started) { stopSelf(); return }
         ContextCompat.registerReceiver(this, batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // Keep the notification and arrival circles up to date.
@@ -111,23 +117,10 @@ class SharingService : LifecycleService() {
         if (intent?.action == ACTION_TEXT_REQUEST) {
             val from = intent.getStringExtra(EXTRA_FROM) ?: return START_STICKY
             val body = intent.getStringExtra(EXTRA_BODY) ?: return START_STICKY
-            lifecycleScope.launch { answerText(from, body) }
+            // App-wide scope: the answer goes out even if this service is stopped meanwhile.
+            graph.scope.launch { answerText(applicationContext, from, body) }
         }
         return START_STICKY
-    }
-
-    private suspend fun answerText(from: String, body: String) {
-        if (!graph.settings.current().role.shares) return
-        when (val d = graph.textResponder.onText(from, body)) {
-            TextDecision.Ignore -> Unit
-            is TextDecision.Reply -> {
-                graph.smsSender.send(d.to.phone, d.body, tag = "reply:${d.to.id}")
-                // Remember their language, so Help and "I've reached" reach them in it too.
-                d.learned?.let { lang -> graph.settings.update { it.withLanguage(d.to.id, lang) } }
-                Notifications.located(this, d.to, SmsProtocol.parse(d.body))
-                if (d.tooManyAsks) Notifications.tooManyAsks(this, d.to)
-            }
-        }
     }
 
     @SuppressLint("MissingPermission")
@@ -156,7 +149,7 @@ class SharingService : LifecycleService() {
     }
 
     override fun onDestroy() {
-        unregisterReceiver(batteryReceiver)
+        runCatching { unregisterReceiver(batteryReceiver) }
         super.onDestroy()
     }
 
@@ -167,15 +160,34 @@ class SharingService : LifecycleService() {
 
         fun start(context: Context) {
             if (!hasLocation(context)) return
-            ContextCompat.startForegroundService(context, Intent(context, SharingService::class.java))
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, SharingService::class.java)) }
         }
 
         fun handleTextRequest(context: Context, from: String, body: String) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, SharingService::class.java).setAction(ACTION_TEXT_REQUEST)
-                    .putExtra(EXTRA_FROM, from).putExtra(EXTRA_BODY, body),
-            )
+            val ok = runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, SharingService::class.java).setAction(ACTION_TEXT_REQUEST)
+                        .putExtra(EXTRA_FROM, from).putExtra(EXTRA_BODY, body),
+                )
+            }.isSuccess
+            // If Android won't start the service right now, answer anyway: a request is never dropped.
+            if (!ok) context.graph.scope.launch { answerText(context.applicationContext, from, body) }
+        }
+
+        internal suspend fun answerText(c: Context, from: String, body: String) {
+            val graph = c.graph
+            if (!graph.settings.current().role.shares) return
+            when (val d = graph.textResponder.onText(from, body)) {
+                TextDecision.Ignore -> Unit
+                is TextDecision.Reply -> {
+                    graph.smsSender.send(d.to.phone, d.body, tag = "reply:${d.to.id}")
+                    // Remember their language, so Help and "I've reached" reach them in it too.
+                    d.learned?.let { lang -> graph.settings.update { it.withLanguage(d.to.id, lang) } }
+                    Notifications.located(c, d.to, SmsProtocol.parse(d.body))
+                    if (d.tooManyAsks) Notifications.tooManyAsks(c, d.to)
+                }
+            }
         }
 
         fun hasLocation(c: Context) =
