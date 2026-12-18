@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/widget_bg">
+    <TextView android:id="@+id/w_status"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/k_navy" android:textSize="15sp" android:textStyle="bold"
+        android:maxLines="2" android:ellipsize="end" android:paddingBottom="8dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/w_reached"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_marginEnd="8dp" android:background="@drawable/widget_btn_yellow"
+            android:gravity="center" android:text="@string/reached" android:textColor="@color/k_navy"
+            android:textSize="17sp" android:textStyle="bold" android:minHeight="56dp" />
+        <TextView android:id="@+id/w_help"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@drawable/widget_btn_crimson"
+            android:gravity="center" android:text="@string/come_get_me" android:textColor="@color/white"
+            android:textSize="17sp" android:textStyle="bold" android:minHeight="56dp" />
+    </LinearLayout>
+</LinearLayout>

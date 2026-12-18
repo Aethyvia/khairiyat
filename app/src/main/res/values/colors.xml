@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="k_yellow">#FFFFC629</color>
+    <color name="k_navy">#FF1B2260</color>
+    <color name="k_lilac">#FFECEDF7</color>
+    <color name="k_crimson">#FFC9205A</color>
+    <color name="k_muted">#FF474D7A</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

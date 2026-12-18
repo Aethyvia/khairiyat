@@ -1,0 +1,42 @@
+rules_version = '2';
+// Khairiyat: each family only sees its own members and sessions. Positions are deleted when a
+// session ends ("lat"/"lng"/"place" set to null), and nothing else about a person is stored.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function member(fid) { return signedIn() && exists(/databases/$(db)/documents/families/$(fid)/members/$(request.auth.uid)); }
+
+    // A 6-number link code lives 15 minutes. Read by exact code only: codes cannot be listed.
+    match /pairCodes/{code} {
+      allow get: if signedIn() && resource.data.expiresAt > request.time.toMillis();
+      allow create: if signedIn() && request.resource.data.memberId == request.auth.uid;
+      allow list, update, delete: if false;
+    }
+
+    // The shared count of today's writes, so every phone can stop before the free plan's limit.
+    match /usage/{day} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.resource.data.keys().hasOnly(['writes'])
+        && request.resource.data.writes is int;
+      allow list, delete: if false;
+    }
+
+    match /families/{fid} {
+      allow get: if member(fid);
+      allow create, update: if signedIn();
+      match /members/{uid} {
+        allow read: if member(fid);
+        // Joining: you can only add yourself (the family id comes from a link code).
+        allow create, update: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+      match /sessions/{sid} {
+        allow read: if member(fid);
+        allow create: if member(fid) && request.resource.data.from == request.auth.uid;
+        // Only the asker and the person being asked can change a session.
+        allow update: if member(fid) && request.auth.uid in [resource.data.from, resource.data.to];
+        allow delete: if false;
+      }
+    }
+  }
+}

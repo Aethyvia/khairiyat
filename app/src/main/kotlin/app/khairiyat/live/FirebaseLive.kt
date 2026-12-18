@@ -1,0 +1,263 @@
+package app.khairiyat.live
+
+import app.khairiyat.core.ask.AskCoordinator
+import app.khairiyat.core.ask.LiveChannel
+import app.khairiyat.core.ask.LiveUpdate
+import app.khairiyat.core.mode.Plugin
+import app.khairiyat.core.mode.QuotaExceededException
+import app.khairiyat.core.mode.QuotaGuard
+import app.khairiyat.core.model.Fix
+import app.khairiyat.core.model.LatLng
+import app.khairiyat.core.model.Person
+import app.khairiyat.core.respond.LiveRequest
+import app.khairiyat.core.respond.LiveUplink
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.DocumentChange
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
+import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.random.Random
+
+/** The internet is there but Firebase did not answer in time. Treated like no internet: use texts. */
+class LiveUnavailableException(msg: String) : IOException(msg)
+
+/**
+ * Everything Khairiyat keeps in Firebase (Firestore, free Spark plan, no card).
+ *
+ *   pairCodes/{code}                    one-time code to link two phones, valid 15 minutes
+ *   usage/{yyyy-MM-dd}                  shared count of writes today, for every family together
+ *   families/{fid}/members/{uid}        name, phone
+ *   families/{fid}/sessions/{sid}       one live session: who asked whom, status, latest position
+ *
+ * Positions are overwritten in place, never kept as a history.
+ */
+class FirebaseLive(private val quota: QuotaGuard) {
+    private val db by lazy { FirebaseFirestore.getInstance() }
+    private val auth by lazy { FirebaseAuth.getInstance() }
+
+    suspend fun uid(): String {
+        auth.currentUser?.let { return it.uid }
+        return guard { auth.signInAnonymously() }.user?.uid ?: throw LiveUnavailableException("No sign-in")
+    }
+
+    /** Runs one Firebase call, turning "allowance used up" into [QuotaExceededException]. */
+    internal suspend fun <T> guard(timeoutMs: Long = 15_000, call: () -> Task<T>): T {
+        try {
+            return withTimeoutOrNull(timeoutMs) { call().await() }
+                ?: throw LiveUnavailableException("Firebase did not answer in ${timeoutMs / 1000}s")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw translate(e)
+        }
+    }
+
+    internal fun translate(e: Throwable): Exception = when {
+        e is QuotaExceededException -> e
+        e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED ->
+            QuotaExceededException(Plugin.LIVE_SYNC, e)
+        e.message?.contains("quota", ignoreCase = true) == true -> QuotaExceededException(Plugin.LIVE_SYNC, e)
+        e is Exception -> e
+        else -> IOException(e)
+    }
+
+    private fun family(fid: String) = db.collection("families").document(fid)
+
+    // ---- Shared allowance ------------------------------------------------------------------
+
+    private fun usageDoc(): DocumentReference {
+        val day = ZonedDateTime.now(QuotaGuard.PACIFIC).toLocalDate().toString()
+        return db.collection("usage").document(day)
+    }
+
+    /** Reads today's shared count, so every phone can see the limit coming, not only the one that hits it. */
+    suspend fun refreshSharedUsage() {
+        val snap = guard { usageDoc().get() }
+        quota.reportShared(Plugin.LIVE_SYNC, snap.getLong("writes") ?: 0L)
+    }
+
+    private suspend fun addSharedUsage(n: Long) {
+        guard { usageDoc().set(mapOf("writes" to FieldValue.increment(n)), SetOptions.merge()) }
+    }
+
+    // ---- Linking phones --------------------------------------------------------------------
+
+    data class Linked(val familyId: String, val memberId: String, val name: String, val phone: String)
+
+    /** On Mum's phone: makes a 6-digit code the other phone types in. */
+    suspend fun createPairCode(familyId: String?, myName: String, myPhone: String): Pair<String, String> {
+        val me = uid()
+        val fid = familyId ?: db.collection("families").document().id
+        guard { family(fid).set(mapOf("createdAt" to FieldValue.serverTimestamp()), SetOptions.merge()) }
+        guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone)) }
+        val code = "%06d".format(Random.nextInt(0, 1_000_000))
+        guard {
+            db.collection("pairCodes").document(code).set(mapOf(
+                "familyId" to fid, "memberId" to me, "name" to myName, "phone" to myPhone,
+                "expiresAt" to Instant.now().plusSeconds(15 * 60).toEpochMilli(),
+            ))
+        }
+        return code to fid
+    }
+
+    /** On your phone: joins the family behind [code]. */
+    suspend fun joinWithCode(code: String, myName: String, myPhone: String): Linked? {
+        val me = uid()
+        val snap = guard { db.collection("pairCodes").document(code.filter(Char::isDigit)).get() }
+        if (!snap.exists() || (snap.getLong("expiresAt") ?: 0) < System.currentTimeMillis()) return null
+        val fid = snap.getString("familyId") ?: return null
+        guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone)) }
+        return Linked(fid, snap.getString("memberId")!!, snap.getString("name") ?: "", snap.getString("phone") ?: "")
+    }
+
+    /** Members of the family, so Mum's phone can match a linked phone to someone on her list. */
+    fun members(familyId: String): Flow<List<Linked>> = callbackFlow {
+        val reg = family(familyId).collection("members").addSnapshotListener { snap, err ->
+            if (err != null) { close(translate(err)); return@addSnapshotListener }
+            trySend(snap!!.documents.map { Linked(familyId, it.id, it.getString("name") ?: "", it.getString("phone") ?: "") })
+        }
+        awaitClose { reg.remove() }
+    }
+
+    // ---- Asking (your phone) ---------------------------------------------------------------
+
+    fun channel(familyId: () -> String?): LiveChannel = object : LiveChannel {
+        override suspend fun requestLive(person: Person): String {
+            val fid = familyId() ?: throw LiveUnavailableException("Not linked")
+            refreshSharedUsage()
+            if (!quota.canSpend(Plugin.LIVE_SYNC, AskCoordinator.LIVE_SESSION_COST)) throw QuotaExceededException(Plugin.LIVE_SYNC)
+            val ref = family(fid).collection("sessions").document()
+            val me = uid()
+            guard {
+                ref.set(mapOf(
+                    "from" to me, "to" to person.liveMemberId, "status" to "requested",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ))
+            }
+            // Book the whole session against the shared count up front.
+            addSharedUsage(AskCoordinator.LIVE_SESSION_COST)
+            return ref.id
+        }
+
+        override fun updates(person: Person, sessionId: String): Flow<LiveUpdate> {
+            val fid = familyId() ?: throw LiveUnavailableException("Not linked")
+            return docFlow(family(fid).collection("sessions").document(sessionId))
+                .transformWhile { snap ->
+                    val u = toUpdate(snap)
+                    if (u != null) emit(u)
+                    u !is LiveUpdate.Ended && u !is LiveUpdate.MovedToTexts && u !is LiveUpdate.Paused
+                }
+        }
+
+        override suspend fun stopLive(person: Person, sessionId: String) {
+            val fid = familyId() ?: return
+            guard(5_000) { family(fid).collection("sessions").document(sessionId).update("status", "stopped") }
+        }
+    }
+
+    private fun toUpdate(snap: DocumentSnapshot): LiveUpdate? = when (snap.getString("status")) {
+        "live" -> {
+            val lat = snap.getDouble("lat"); val lng = snap.getDouble("lng")
+            if (lat == null || lng == null) null else LiveUpdate.Position(
+                Fix(
+                    LatLng(lat, lng), (snap.getDouble("acc") ?: 50.0).toFloat(),
+                    Instant.ofEpochMilli(snap.getLong("time") ?: System.currentTimeMillis()),
+                    snap.getLong("battery")?.toInt(), snap.getBoolean("fresh") ?: true,
+                ),
+                snap.getString("place"),
+                Instant.ofEpochMilli(snap.getLong("endsAt") ?: 0),
+            )
+        }
+        "paused" -> LiveUpdate.Paused(snap.getString("backAt") ?: "")
+        "texts" -> LiveUpdate.MovedToTexts
+        "ended", "stopped" -> LiveUpdate.Ended
+        else -> null
+    }
+
+    private fun docFlow(ref: DocumentReference): Flow<DocumentSnapshot> = callbackFlow {
+        val reg = ref.addSnapshotListener { snap, err ->
+            if (err != null) { close(translate(err)); return@addSnapshotListener }
+            if (snap != null && snap.exists() && !snap.metadata.hasPendingWrites()) trySend(snap)
+        }
+        awaitClose { reg.remove() }
+    }
+
+    // ---- Answering (Mum's phone) -----------------------------------------------------------
+
+    /** New live requests addressed to this phone. */
+    fun requests(familyId: String, myUid: String): Flow<LiveRequest> = callbackFlow {
+        val reg = family(familyId).collection("sessions")
+            .whereEqualTo("to", myUid).whereEqualTo("status", "requested")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { close(translate(err)); return@addSnapshotListener }
+                snap!!.documentChanges.filter { it.type == DocumentChange.Type.ADDED }.forEach {
+                    trySend(LiveRequest(it.document.id, it.document.getString("from") ?: ""))
+                }
+            }
+        awaitClose { reg.remove() }
+    }
+
+    fun uplink(familyId: () -> String?): LiveUplink = object : LiveUplink {
+        private val watching = ConcurrentHashMap<String, ListenerRegistration>()
+        private val stopped = ConcurrentHashMap.newKeySet<String>()
+
+        private fun ref(sid: String) = family(familyId() ?: throw LiveUnavailableException("Not linked"))
+            .collection("sessions").document(sid)
+
+        private fun watch(sid: String) {
+            watching.getOrPut(sid) {
+                ref(sid).addSnapshotListener { snap, _ -> if (snap?.getString("status") == "stopped") stopped += sid }
+            }
+        }
+
+        override suspend fun publish(sessionId: String, fix: Fix, placeName: String?, endsAt: Instant) {
+            watch(sessionId)
+            guard {
+                ref(sessionId).update(mapOf(
+                    "status" to "live", "lat" to fix.at.lat, "lng" to fix.at.lng, "acc" to fix.accuracyM.toDouble(),
+                    "time" to fix.time.toEpochMilli(), "battery" to fix.batteryPct, "fresh" to fix.fresh,
+                    "place" to placeName, "endsAt" to endsAt.toEpochMilli(),
+                ))
+            }
+        }
+
+        override suspend fun publishPaused(sessionId: String, backAt: String) {
+            guard { ref(sessionId).update(mapOf("status" to "paused", "backAt" to backAt)) }
+        }
+
+        override suspend fun publishMovedToTexts(sessionId: String) {
+            guard(5_000) { ref(sessionId).update("status", "texts") }
+            close(sessionId)
+        }
+
+        override suspend fun isStopped(sessionId: String) = sessionId in stopped
+
+        override suspend fun end(sessionId: String) {
+            // Clear the position when the session ends: nothing is kept.
+            runCatching {
+                guard {
+                    ref(sessionId).update(mapOf("status" to "ended", "lat" to null, "lng" to null, "place" to null))
+                }
+            }
+            close(sessionId)
+        }
+
+        private fun close(sid: String) { watching.remove(sid)?.remove(); stopped -= sid }
+    }
+}

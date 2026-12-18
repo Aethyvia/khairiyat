@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws everything; this only sets the window around it. AppCompat for per-app languages. -->
+    <style name="Theme.Khairiyat" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/k_lilac</item>
+        <item name="android:statusBarColor">@color/k_lilac</item>
+        <item name="android:navigationBarColor">@color/k_lilac</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorPrimary">@color/k_navy</item>
+        <item name="colorAccent">@color/k_yellow</item>
+    </style>
+</resources>

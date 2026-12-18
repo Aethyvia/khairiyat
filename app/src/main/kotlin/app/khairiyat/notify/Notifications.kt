@@ -1,0 +1,262 @@
+package app.khairiyat.notify
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.speech.tts.TextToSpeech
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import app.khairiyat.MainActivity
+import app.khairiyat.R
+import app.khairiyat.core.mode.ModeState
+import app.khairiyat.core.mode.TextsReason
+import app.khairiyat.core.model.Person
+import app.khairiyat.core.respond.LiveOutcome
+import app.khairiyat.core.sms.SmsProtocol
+import app.khairiyat.data.AppSettings
+import app.khairiyat.graph
+import app.khairiyat.service.MumActions
+import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object Notifications {
+    const val SHARING_ID = 1
+    private const val HELP_ID = 2
+    private const val MODE_ID = 3
+    private const val CH_SHARING = "sharing"
+    private const val CH_ALERTS = "alerts"
+    private const val CH_HELP = "help"
+
+    fun createChannels(c: Context) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CH_SHARING, c.getString(R.string.ch_sharing), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH_ALERTS, c.getString(R.string.ch_alerts), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_HELP, c.getString(R.string.ch_help), NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            enableVibration(true)
+            setBypassDnd(true)
+        })
+    }
+
+    private fun open(c: Context, route: String, req: Int) = PendingIntent.getActivity(
+        c, req, Intent(c, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, route)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun action(c: Context, action: String, req: Int, extra: String? = null) = PendingIntent.getBroadcast(
+        c, req, Intent(c, ActionReceiver::class.java).setAction(action).putExtra("arg", extra),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun dial(c: Context, phone: String, req: Int) = PendingIntent.getActivity(
+        c, req, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")), PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun post(c: Context, id: Int, n: Notification) {
+        if (ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ||
+            android.os.Build.VERSION.SDK_INT < 33) NotificationManagerCompat.from(c).notify(id, n)
+    }
+
+    private fun base(c: Context, channel: String, title: String, text: String) =
+        NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_khairiyat)
+            .setContentTitle(title).setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setColor(0xFF1B2260.toInt())
+
+    /** Mum's ongoing notification: only Khairiyat's own buttons, no Help (that stays behind the countdown). */
+    fun sharing(c: Context, s: AppSettings): Notification {
+        val first = s.helpers.firstOrNull()?.name ?: c.getString(R.string.family)
+        val paused = s.pausedUntil?.takeIf { it.isAfter(java.time.Instant.now()) }
+        val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, first)
+        return base(c, CH_SHARING, c.getString(R.string.n_sharing_title), text)
+            .setOngoing(true).setSilent(true)
+            .setContentIntent(open(c, "mum_home", 10))
+            .addAction(0, c.getString(R.string.reached), action(c, ActionReceiver.REACHED, 11))
+            .addAction(0, c.getString(R.string.pause), open(c, "pause", 12))
+            .build()
+    }
+
+    fun refreshSharing(c: Context, s: AppSettings) = post(c, SHARING_ID, sharing(c, s))
+
+    /** "Noor asked where you are. Noor now knows: Nani's house." Said out loud if turned on. */
+    fun located(c: Context, asker: Person, reply: SmsProtocol.Reply?) {
+        val where = reply?.placeName ?: c.getString(R.string.your_place)
+        val title = c.getString(R.string.n_asked, asker.name)
+        val text = if (reply?.kind == SmsProtocol.Kind.PAUSED) c.getString(R.string.n_told_paused, asker.name)
+        else c.getString(R.string.n_now_knows, asker.name, where)
+        post(c, 100 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text)
+            .setContentIntent(open(c, "mum_home", 20))
+            .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 21))
+            .addAction(0, c.getString(R.string.pause), open(c, "pause", 22))
+            .build())
+        say(c, "$title. $text")
+    }
+
+    fun beingWatched(c: Context, asker: Person, length: Duration) {
+        val until = time(c, java.time.Instant.now().plus(length))
+        val title = c.getString(R.string.n_live_title, asker.name)
+        val text = c.getString(R.string.n_live_text, until)
+        post(c, 200 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text)
+            .setContentIntent(open(c, "mum_home", 30))
+            .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 31))
+            .addAction(0, c.getString(R.string.stop_sharing_now), open(c, "pause", 32))
+            .build())
+        say(c, "$title. $text")
+    }
+
+    fun watchEnded(c: Context, asker: Person, outcome: LiveOutcome) {
+        NotificationManagerCompat.from(c).cancel(200 + asker.id.hashCode() % 1000)
+        if (outcome == LiveOutcome.MOVED_TO_TEXTS) located(c, asker, null)
+    }
+
+    fun tooManyAsks(c: Context, asker: Person) {
+        post(c, 300 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, c.getString(R.string.n_many_title, asker.name), c.getString(R.string.n_many_text))
+            .setContentIntent(open(c, "pause", 40)).build())
+    }
+
+    /** Your phone: someone pressed Come and get me. Loud, full screen, over the lock screen. */
+    fun helpAlarm(c: Context, who: Person, reply: SmsProtocol.Reply) {
+        val title = c.getString(R.string.needs_you, who.name)
+        val text = c.getString(R.string.pressed_help, reply.timeText ?: "") + (reply.placeName?.let { " $it." } ?: "")
+        val full = open(c, "help/${who.id}", 50)
+        post(c, HELP_ID, base(c, CH_HELP, title, text)
+            .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(full, true).setContentIntent(full).setOngoing(true)
+            .addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 51))
+            .addAction(0, c.getString(R.string.im_coming), action(c, ActionReceiver.COMING, 52, who.id))
+            .build())
+        flash(c)
+        say(c, "$title. $text")
+    }
+
+    fun cancelHelp(c: Context) = NotificationManagerCompat.from(c).cancel(HELP_ID)
+
+    fun someoneComing(c: Context, who: Person) {
+        val text = c.getString(R.string.is_coming, who.name)
+        post(c, 400 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, c.getString(R.string.n_coming_text, who.name))
+            .setContentIntent(open(c, "help_sent", 60))
+            .addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 61)).build())
+        say(c, text)
+    }
+
+    /** Arrived, low battery: only told when something changes. */
+    fun update(c: Context, who: Person, reply: SmsProtocol.Reply) {
+        val text = when (reply.kind) {
+            SmsProtocol.Kind.REACHED -> c.getString(R.string.n_reached, who.name, reply.placeName ?: "")
+            SmsProtocol.Kind.LOW_BATTERY -> c.getString(R.string.n_low_battery, who.name, reply.batteryPct ?: 0)
+            else -> return
+        }
+        // Shown in this phone's language, whatever language the text arrived in.
+        val detail = listOfNotNull(reply.timeText, reply.batteryPct?.let { c.getString(R.string.battery_x, it) }).joinToString(" · ")
+        post(c, 500 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, detail)
+            .setContentIntent(open(c, "home", 70))
+            .addAction(0, c.getString(R.string.call), dial(c, who.phone, 71)).build())
+    }
+
+    /** Shown once when the app moves between live and texts. Never alarming: texts keep working. */
+    fun modeChanged(c: Context, m: ModeState) {
+        val (title, text) = when {
+            m.isLive -> c.getString(R.string.n_live_back) to c.getString(R.string.n_live_back_text)
+            m.reason == TextsReason.LIMIT_REACHED -> c.getString(R.string.n_live_paused) to
+                c.getString(R.string.n_live_paused_text, m.liveBackAt?.let { time(c, it) } ?: "")
+            else -> return
+        }
+        post(c, MODE_ID, base(c, CH_SHARING, title, text).setContentIntent(open(c, "live_status", 80)).setAutoCancel(true).build())
+    }
+
+    fun time(c: Context, t: java.time.Instant): String =
+        DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH).format(t.atZone(c.graph.zone)).lowercase(Locale.ENGLISH)
+
+    // ---- Out loud, and light ---------------------------------------------------------------
+
+    fun say(c: Context, text: String) {
+        val s = c.graph.settings.flow.value.access
+        if (s.sayAlerts) Speaker.get(c).speak(text)
+    }
+
+    private fun flash(c: Context) {
+        if (!c.graph.settings.flow.value.access.flash) return
+        val cm = c.getSystemService(CameraManager::class.java) ?: return
+        val id = runCatching { cm.cameraIdList.firstOrNull() }.getOrNull() ?: return
+        c.graph.scope.launch {
+            repeat(6) { i -> runCatching { cm.setTorchMode(id, i % 2 == 0) }; kotlinx.coroutines.delay(400) }
+            runCatching { cm.setTorchMode(id, false) }
+        }
+    }
+}
+
+/** Buttons on notifications. */
+class ActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            REACHED -> MumActions.reached(context)
+            COMING -> intent.getStringExtra("arg")?.let { iAmComing(context, it) }
+        }
+    }
+
+    companion object {
+        const val REACHED = "app.khairiyat.REACHED"
+        const val COMING = "app.khairiyat.COMING"
+
+        /** "I'm coming" goes to the person who needs help and to everyone else on the list. */
+        fun iAmComing(context: Context, personId: String) {
+            val g = context.graph
+            g.scope.launch {
+                val s = g.settings.current()
+                val me = s.myName.ifBlank { "Family" }
+                s.people.forEach { g.smsSender.send(it.phone, SmsProtocol.coming(s.languageFor(it), me), tag = "coming:${it.id}") }
+                Notifications.cancelHelp(context)
+            }
+        }
+    }
+}
+
+/** Text to speech for the Listen button and spoken alerts. Urdu where the phone has the voice. */
+class Speaker private constructor(context: Context) : TextToSpeech.OnInitListener {
+    private val tts = TextToSpeech(context.applicationContext, this)
+    private var ready = false
+    private var pending: String? = null
+    private val lang = context.graph.settings.flow.value.language
+
+    override fun onInit(status: Int) {
+        ready = status == TextToSpeech.SUCCESS
+        if (ready) {
+            // Roman Urdu is read with the Urdu voice; Punjabi (Shahmukhi) too if the phone has no Punjabi voice.
+            val wants = when (lang) {
+                "ur-Latn" -> listOf(Locale("ur", "PK"))
+                "pa-Arab" -> listOf(Locale.forLanguageTag("pa-Arab-PK"), Locale("ur", "PK"))
+                else -> listOf(Locale.forLanguageTag(lang))
+            }
+            val ok = wants.any { tts.setLanguage(it) >= TextToSpeech.LANG_AVAILABLE }
+            if (!ok) tts.setLanguage(Locale.ENGLISH)
+            pending?.let { speak(it) }
+        }
+    }
+
+    fun speak(text: String) {
+        if (!ready) { pending = text; return }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "khairiyat")
+    }
+
+    fun stop() = tts.stop()
+
+    companion object {
+        @Volatile private var instance: Speaker? = null
+        fun get(c: Context) = instance ?: synchronized(this) { instance ?: Speaker(c).also { instance = it } }
+    }
+}
