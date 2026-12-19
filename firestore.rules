@@ -23,7 +23,7 @@ service cloud.firestore {
       allow get: if signedIn();
       // Only small increases, so one phone can't set it high and switch the live map off for all.
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['writes'])
-        && request.resource.data.writes is int && request.resource.data.writes <= 100;
+        && request.resource.data.writes is int && request.resource.data.writes >= 1 && request.resource.data.writes <= 100;
       allow update: if signedIn() && request.resource.data.keys().hasOnly(['writes'])
         && request.resource.data.writes is int
         && request.resource.data.writes > resource.data.writes
