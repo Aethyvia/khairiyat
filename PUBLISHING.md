@@ -152,6 +152,22 @@ Take **screenshots** for the store while testing (2 to 8 phone screenshots).
 
 Review of the SMS and location declarations can take from a few days to a few weeks.
 
+### 8a. "Support Khairiyat" gifts (Google Play billing)
+
+The app offers three one-time gifts. Nothing is unlocked; they are consumable, so people can give again.
+
+1. **Setup → Payments profile:** create or link one (needed to sell anything, even with a free app).
+2. **Upload a build first:** Play only allows in-app products once a build containing the billing library has been uploaded (internal testing is enough).
+3. **Monetize → Products → One-time products:** create these ids exactly, each **Active**:
+   - `support_small` (e.g. "Small gift")
+   - `support_medium` (e.g. "Kind gift")
+   - `support_large` (e.g. "Big gift")
+   Set the prices you like; Play converts them per country. The name you give shows on the button.
+4. **Test it:** Setup → License testing → add your Google account. Purchases from that account are free test orders.
+5. **Data safety:** the app itself stores no purchase data; Google handles payment. Answer the purchase questions accordingly.
+
+Until the products exist, the Support screen says gifts work when installed from Google Play.
+
 ---
 
 ## 9. If Play rejects the SMS permissions

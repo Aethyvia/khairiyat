@@ -26,7 +26,10 @@ import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.TimeoutCancellationException
@@ -220,8 +223,16 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
 
         override fun updates(person: Person, sessionId: String): Flow<LiveUpdate> {
             val fid = familyId() ?: throw LiveUnavailableException("Not linked")
-            return docFlow(family(fid).collection("sessions").document(sessionId))
-                .transformWhile { snap ->
+            val ref = family(fid).collection("sessions").document(sessionId)
+            return channelFlow {
+                // "Still watching": their phone stops sharing if this goes quiet (the app was closed).
+                val beat = launch {
+                    while (true) {
+                        delay(WATCHING_EVERY_MS)
+                        runCatching { guard(5_000) { ref.update("seenAt", FieldValue.serverTimestamp()) } }
+                    }
+                }
+                docFlow(ref).transformWhile { snap ->
                     val u = toUpdate(snap)
                     if (u != null) emit(u)
                     val done = u is LiveUpdate.Ended || u is LiveUpdate.MovedToTexts || u is LiveUpdate.Paused
@@ -229,7 +240,9 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
                     // After our own "stopped" it may still be writing: it deletes the record itself.
                     if (done && snap.getString("status") != "stopped") runCatching { guard(5_000) { snap.reference.delete() } }
                     !done
-                }
+                }.collect { send(it) }
+                beat.cancel()
+            }
         }
 
         override suspend fun stopLive(person: Person, sessionId: String) {
@@ -283,14 +296,20 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
     fun uplink(familyId: () -> String?): LiveUplink = object : LiveUplink {
         private val watching = ConcurrentHashMap<String, ListenerRegistration>()
         private val stopped = ConcurrentHashMap.newKeySet<String>()
+        /** Per session: the asker's last "still watching" mark, and when this phone saw it change. */
+        private val seen = ConcurrentHashMap<String, Pair<Any?, Long>>()
 
         private fun ref(sid: String) = family(familyId() ?: throw LiveUnavailableException("Not linked"))
             .collection("sessions").document(sid)
 
         private fun watch(sid: String) {
             watching.getOrPut(sid) {
+                seen[sid] = null to System.currentTimeMillis()
                 ref(sid).addSnapshotListener { snap, _ ->
                     if (snap != null && (!snap.exists() || snap.getString("status") == "stopped")) stopped += sid
+                    val mark = snap?.get("seenAt")
+                    // Our own clock, not the server's, so a wrong phone clock can't end it early.
+                    if (mark != null && mark != seen[sid]?.first) seen[sid] = mark to System.currentTimeMillis()
                 }
             }
         }
@@ -320,8 +339,9 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
         }
 
         override suspend fun isStopped(sessionId: String): Boolean {
-            if (sessionId !in stopped) return false
-            // The asker stopped: we write nothing more, so delete the record.
+            val quiet = seen[sessionId]?.let { System.currentTimeMillis() - it.second > WATCHING_GONE_MS } == true
+            if (sessionId !in stopped && !quiet) return false
+            // The asker stopped, or closed the app: we write nothing more, so delete the record.
             runCatching { guard(5_000) { ref(sessionId).delete() } }
             close(sessionId)
             return true
@@ -337,6 +357,13 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
             close(sessionId)
         }
 
-        private fun close(sid: String) { watching.remove(sid)?.remove(); stopped -= sid }
+        private fun close(sid: String) { watching.remove(sid)?.remove(); stopped -= sid; seen -= sid }
+    }
+
+    private companion object {
+        /** The asker marks the session this often while watching. */
+        const val WATCHING_EVERY_MS = 4 * 60_000L
+        /** No mark for this long: the asker's app is gone, so stop sharing. */
+        const val WATCHING_GONE_MS = 9 * 60_000L
     }
 }

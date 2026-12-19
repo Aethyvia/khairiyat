@@ -151,6 +151,11 @@
     <string name="switched_error">Live naqsha jur nahi saka, is liye message se poocha.</string>
     <string name="switched_too_soon">Aap ne abhi live naqsha khola tha, is liye message se poocha. Ek minute mein ye phir tayyar hoga.</string>
     <string name="texts_only_button">Sirf messages istemal karein (hamesha muft)</string>
+    <string name="support_title">Khairiyat ki madad karein</string>
+    <string name="support_sub">Ise muft rakhne aur hadein barhane mein madad karein</string>
+    <string name="support_explain">Khairiyat ek muft community project hai. Aap ka tohfa app ko behtar banane, har gharane ke liye muft hadein barhane aur nayi sahuliyat laane mein madad karta hai. Aap dein ya na dein, app sab ke liye ek jaisi rehti hai.</string>
+    <string name="support_unavailable">Tohfa tab diya ja sakta hai jab Khairiyat Google Play se install ho.</string>
+    <string name="support_thanks">Shukriya! Aap ki madad Khairiyat istemal karne wale har gharane ke kaam aati hai.</string>
     <string name="limit_why">Kyun? Ye Khairiyat ka muft community version hai, is liye hadein hain. Is ka live naqsha app istemal karne wale sab gharanon ke saath ek muft rozana had baant-ta hai. Ye ek din ke andar khud wapas aa jata hai. Project ki madad se app behtar hogi, hadein barhengi aur nayi paid sahuliyat aayengi.</string>
     <string name="live_left">Live, %1$d minute baqi</string>
     <string name="on_the_map">Naqshe par</string>

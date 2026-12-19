@@ -14,6 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +96,7 @@ fun SettingsScreen(nav: NavController) {
         }
         NavRow(stringResource(R.string.reply_text_sim), s.replyLanguage.nativeName, { nav.navigate("reply_text") }, KIcons.Sms)
         NavRow(stringResource(R.string.live_status), stringResource(statusWord(mode.isLive, mode.reason)), { nav.navigate("live_status") }, KIcons.Wifi)
+        NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
     }
 }
 
@@ -138,6 +140,7 @@ fun LiveStatusScreen(nav: NavController) {
         }
         Text(stringResource(R.string.allowance_explain), style = K.t.body1, color = K.c.navy)
         Note(stringResource(R.string.texts_always_work), KIcons.Sms)
+        NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
         if (s.plan == Plan.LIVE_UNTIL_LIMIT && BuildConfig.HAS_FIREBASE && !mode.placeNamesOn && mode.isLive) {
             Note(stringResource(R.string.names_paused), KIcons.Pin, bg = K.c.white)
         }
@@ -268,6 +271,35 @@ fun ReplyTextScreen(nav: NavController) {
             s.people.forEach { p ->
                 val l = s.languageFor(p)
                 Fact(KIcons.Globe, p.name, if (s.matchAsker && p.language == null) stringResource(R.string.lang_until_heard, l.nativeName) else l.nativeName)
+            }
+        }
+    }
+}
+
+
+/** Support Khairiyat: one-time gifts through Google Play. Nothing is unlocked. */
+@Composable
+fun SupportScreen(nav: NavController) {
+    val ctx = LocalContext.current
+    val support = ctx.graph.support
+    val state by support.state.collectAsStateWithLifecycle()
+    val thanks by support.thanks.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { support.load() }
+    val title = stringResource(R.string.support_title)
+    KScreen {
+        TopBar({ nav.popBackStack() }, title)
+        Text(title, style = K.t.h1, color = K.c.navy)
+        Text(stringResource(R.string.support_explain), style = K.t.body1, color = K.c.navy)
+        if (thanks) Note(stringResource(R.string.support_thanks), KIcons.Heart)
+        when (val st = state) {
+            app.khairiyat.billing.Support.State.Loading -> {}
+            app.khairiyat.billing.Support.State.Unavailable -> Note(stringResource(R.string.support_unavailable), KIcons.Warning, bg = K.c.white)
+            is app.khairiyat.billing.Support.State.Ready -> st.options.forEach { o ->
+                NavRow(o.name, o.oneTimePurchaseOfferDetails?.formattedPrice, {
+                    var c = ctx
+                    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                    (c as? android.app.Activity)?.let { support.thanked(); support.give(it, o) }
+                }, KIcons.Heart)
             }
         }
     }

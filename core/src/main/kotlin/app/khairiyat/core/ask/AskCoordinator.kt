@@ -200,8 +200,8 @@ class AskCoordinator(
     }
 
     companion object {
-        /** The most a session can cost: one write every 30 seconds for 30 minutes (always moving), plus the request and the stop. Usually far less. */
-        const val LIVE_SESSION_COST = 62L
+        /** The most a session can cost: one write every 30 seconds for 30 minutes (always moving), the request, the stop and the "still watching" marks. Usually far less. */
+        const val LIVE_SESSION_COST = 70L
         private val ANSWERS = setOf(
             SmsProtocol.Kind.HERE, SmsProtocol.Kind.LAST_KNOWN, SmsProtocol.Kind.PAUSED,
         )

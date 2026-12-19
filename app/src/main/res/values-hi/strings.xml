@@ -151,6 +151,11 @@
     <string name="switched_error">The live map couldn\'t connect, so this asked by text.</string>
     <string name="switched_too_soon">You started the live map a moment ago, so this asked by text. It\'s ready again in a minute.</string>
     <string name="texts_only_button">Use texts only (free forever)</string>
+    <string name="support_title">Support Khairiyat</string>
+    <string name="support_sub">Help keep it free and raise the limits</string>
+    <string name="support_explain">Khairiyat is a free community project. A gift helps make the app better, raise the free limits for every family and add more features. The app stays the same for everyone, whether you give or not.</string>
+    <string name="support_unavailable">Gifts work when Khairiyat is installed from Google Play.</string>
+    <string name="support_thanks">Thank you! Your support helps every family using Khairiyat.</string>
     <string name="limit_why">Why? This is the free community version of Khairiyat, so limits apply. Its live map shares one free daily allowance with every family using the app. It comes back by itself within a day. Supporting the project helps make the app better, raise the limits and add paid extras.</string>
     <string name="live_left">लाइव, %1$d मिनट बाकी</string>
     <string name="on_the_map">On the map</string>

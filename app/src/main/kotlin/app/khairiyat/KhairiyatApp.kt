@@ -1,5 +1,6 @@
 package app.khairiyat
 
+import app.khairiyat.billing.Support
 import android.app.Application
 import android.content.Context
 import app.khairiyat.core.ask.AskCoordinator
@@ -88,6 +89,8 @@ class AppGraph(private val app: Application) {
 
     /** Small timings that must survive a restart: the help time and the last live start. */
     private val timings = app.getSharedPreferences("timings", android.content.Context.MODE_PRIVATE)
+
+    val support by lazy { Support(app) }
 
     val firebase: FirebaseLive? = if (BuildConfig.HAS_FIREBASE) FirebaseLive(quota, timings) else null
 

@@ -248,7 +248,7 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
             Text(title, style = K.t.h1, color = K.c.yellow)
             Text(stringResource(R.string.sent_with_code, sent, s.familyCode), style = K.t.small, color = K.c.white)
         }
-        u.switched?.let { SwitchedNote(it) }
+        u.switched?.let { SwitchedNote(nav, it) }
         Card {
             Step("1", stringResource(if (viaLive) R.string.asked_internet else R.string.text_sent),
                 stringResource(if (viaLive) R.string.texts_ready else R.string.no_internet_needed), true, false)
@@ -262,7 +262,7 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
 
 /** Why this ask went by text. At the daily limit, also why there is one and the way to texts only. */
 @Composable
-private fun SwitchedNote(r: FallbackReason) {
+private fun SwitchedNote(nav: NavController, r: FallbackReason) {
     Note(stringResource(switchedText(r)), KIcons.Sms)
     if (r != FallbackReason.LIMIT_REACHED) return
     val g = LocalContext.current.graph
@@ -272,6 +272,7 @@ private fun SwitchedNote(r: FallbackReason) {
     if (s.plan == Plan.LIVE_UNTIL_LIMIT) Pill(stringResource(R.string.texts_only_button), KIcons.Sms, {
         scope.launch { g.settings.update { it.copy(plan = Plan.TEXTS_ONLY) } }
     }, bg = K.c.white)
+    Pill(stringResource(R.string.support_title), KIcons.Heart, { nav.navigate("support") }, bg = K.c.white)
 }
 
 private fun switchedText(r: FallbackReason) = when (r) {
@@ -358,7 +359,7 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
             val rel = me?.let { Geo.relative(it, fix.at) }
             Text(listOfNotNull(rel, u.reply?.timeText?.let { stringResource(R.string.texted_at, it) }).joinToString(" · "),
                 style = K.t.small, color = K.c.muted)
-            u.switched?.let { SwitchedNote(it) }
+            u.switched?.let { SwitchedNote(nav, it) }
             Row {
                 val seenAt = u.reply?.timeText
                 if (old && seenAt != null) Fact(KIcons.Clock, seenAt, stringResource(R.string.last_seen), Modifier.weight(1f))
