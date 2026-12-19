@@ -252,6 +252,7 @@ object MumActions {
     fun help(context: Context) {
         val g = context.graph
         g.inbox.clearComing()
+        g.helpAt = g.now()
         g.scope.launch {
             val s = g.settings.current()
             val t = g.now()
@@ -270,6 +271,7 @@ object MumActions {
 
     fun mistake(context: Context) {
         val g = context.graph
+        g.helpAt = null
         g.scope.launch {
             val s = g.settings.current()
             s.helpers.forEach { g.smsSender.send(it.phone, SmsProtocol.mistake(s.languageFor(it)), tag = "mistake:${it.id}") }

@@ -206,6 +206,46 @@ class FallbackTest {
         assertEquals(Mode.TEXTS, mc.state.value.mode)
     }
 
+    /** Moving: every 30 seconds. Still: every 2 minutes. After "Come and get me": every 20 seconds. */
+    @Test
+    fun liveUpdatesFollowMovement() = runTest {
+        val now = clock()
+        val q = QuotaGuard(InMemoryQuotaStore(), now)
+        val mc = ModeController(q, MutableStateFlow(Plan.LIVE_UNTIL_LIMIT), MutableStateFlow(true), MutableStateFlow(true), backgroundScope, now)
+        fun count(helpAt: Instant?): Int {
+            val times = mutableListOf<Long>()
+            val uplink = object : LiveUplink {
+                override suspend fun publish(sessionId: String, fix: Fix, placeName: String?, endsAt: Instant) { times += testScheduler.currentTime }
+                override suspend fun publishPaused(sessionId: String, backAt: String) {}
+                override suspend fun publishMovedToTexts(sessionId: String) {}
+                override suspend fun isStopped(sessionId: String) = false
+                override suspend fun end(sessionId: String) {}
+            }
+            // Walks ~40 m every 30 seconds for the first 10 minutes, then stays put.
+            val loc = object : LocationSource {
+                override suspend fun current(timeout: Duration): Fix {
+                    val min = minOf(testScheduler.currentTime / 60_000.0, 10.0)
+                    return Fix(LatLng(mumPos.lat + min * 0.0007, mumPos.lng), 15f, now(), 64)
+                }
+                override suspend fun lastKnown() = null
+            }
+            val settings = ResponderSettings("Mum", listOf(noor), "4821", emptyList(), null, ReplyLanguage.ENGLISH, ZoneId.of("Asia/Karachi"), helpAt = helpAt)
+            val naming = PlaceNaming(mc, q, null)
+            val r = LiveResponder({ settings }, uplink, loc, naming, q, TextResponder({ settings }, loc, naming, now), { _, _ -> }, now)
+            val t0 = testScheduler.currentTime
+            var out: LiveOutcome? = null
+            backgroundScope.launch { out = r.serve(LiveRequest("s1", "m-noor")) }
+            testScheduler.advanceTimeBy(31 * 60_000L); runCurrent()
+            assertEquals(LiveOutcome.FINISHED, out)
+            return times.count { it >= t0 }
+        }
+        val normal = count(null)
+        // 20 moving updates in the first 10 minutes, then 10 still ones in the next 20.
+        assertTrue("normal session sent $normal", normal in 28..32)
+        val help = count(start.plusMillis(testScheduler.currentTime))
+        assertEquals(90, help)
+    }
+
     @Test
     fun placeNamesRunOutButLiveCarriesOn() = runTest {
         val now = clock()

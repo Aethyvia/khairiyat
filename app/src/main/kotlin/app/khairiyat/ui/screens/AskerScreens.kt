@@ -46,6 +46,7 @@ import app.khairiyat.core.mode.TextsReason
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.sms.SmsProtocol
+import app.khairiyat.core.mode.Plan
 import app.khairiyat.graph
 import app.khairiyat.notify.ActionReceiver
 import app.khairiyat.notify.Notifications
@@ -96,7 +97,7 @@ fun ModeLine(m: ModeState) {
     val ctx = LocalContext.current
     val text = when {
         m.isLive -> stringResource(R.string.mode_live)
-        m.reason == TextsReason.LIMIT_REACHED -> stringResource(R.string.mode_limit, m.liveBackAt?.let { Notifications.time(ctx, it) } ?: "")
+        m.reason == TextsReason.LIMIT_REACHED -> stringResource(R.string.mode_limit)
         m.reason == TextsReason.OFFLINE -> stringResource(R.string.mode_offline)
         else -> stringResource(R.string.mode_texts)
     }
@@ -247,7 +248,7 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
             Text(title, style = K.t.h1, color = K.c.yellow)
             Text(stringResource(R.string.sent_with_code, sent, s.familyCode), style = K.t.small, color = K.c.white)
         }
-        u.switched?.let { Note(stringResource(switchedText(it)), KIcons.Sms) }
+        u.switched?.let { SwitchedNote(it) }
         Card {
             Step("1", stringResource(if (viaLive) R.string.asked_internet else R.string.text_sent),
                 stringResource(if (viaLive) R.string.texts_ready else R.string.no_internet_needed), true, false)
@@ -259,8 +260,23 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
     }
 }
 
+/** Why this ask went by text. At the daily limit, also why there is one and the way to texts only. */
+@Composable
+private fun SwitchedNote(r: FallbackReason) {
+    Note(stringResource(switchedText(r)), KIcons.Sms)
+    if (r != FallbackReason.LIMIT_REACHED) return
+    val g = LocalContext.current.graph
+    val s by g.settings.flow.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    Text(stringResource(R.string.limit_why), style = K.t.small, color = K.c.navy)
+    if (s.plan == Plan.LIVE_UNTIL_LIMIT) Pill(stringResource(R.string.texts_only_button), KIcons.Sms, {
+        scope.launch { g.settings.update { it.copy(plan = Plan.TEXTS_ONLY) } }
+    }, bg = K.c.white)
+}
+
 private fun switchedText(r: FallbackReason) = when (r) {
     FallbackReason.LIMIT_REACHED -> R.string.switched_limit
+    FallbackReason.TOO_SOON -> R.string.switched_too_soon
     FallbackReason.NO_LIVE_ANSWER -> R.string.switched_no_answer
     FallbackReason.LIVE_WENT_QUIET -> R.string.switched_quiet
     FallbackReason.THEY_MOVED_TO_TEXTS -> R.string.switched_they_texts
@@ -342,7 +358,7 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
             val rel = me?.let { Geo.relative(it, fix.at) }
             Text(listOfNotNull(rel, u.reply?.timeText?.let { stringResource(R.string.texted_at, it) }).joinToString(" · "),
                 style = K.t.small, color = K.c.muted)
-            u.switched?.let { Note(stringResource(switchedText(it)), KIcons.Sms) }
+            u.switched?.let { SwitchedNote(it) }
             Row {
                 val seenAt = u.reply?.timeText
                 if (old && seenAt != null) Fact(KIcons.Clock, seenAt, stringResource(R.string.last_seen), Modifier.weight(1f))

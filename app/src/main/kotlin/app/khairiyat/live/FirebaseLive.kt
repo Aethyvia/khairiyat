@@ -2,6 +2,7 @@ package app.khairiyat.live
 
 import app.khairiyat.core.ask.AskCoordinator
 import app.khairiyat.core.ask.LiveChannel
+import app.khairiyat.core.ask.TooSoonException
 import app.khairiyat.core.ask.LiveUpdate
 import app.khairiyat.core.mode.Plugin
 import app.khairiyat.core.mode.QuotaExceededException
@@ -46,6 +47,7 @@ class LiveUnavailableException(msg: String) : IOException(msg)
  *   usage/{yyyy-MM-dd}                  shared count of writes today, for every family together
  *   families/{fid}/members/{uid}        name, phone
  *   families/{fid}/sessions/{sid}       one live session: who asked whom, status, latest position
+ *   families/{fid}/throttle/{uid}       when this phone last started a live session (anti-spam)
  *
  * Positions are overwritten in place, never kept as a history. The free plan has no TTL policies,
  * so the phones delete finished sessions and old link codes themselves (see [cleanUp]).
@@ -120,7 +122,9 @@ class FirebaseLive(private val quota: QuotaGuard) {
         if (familyId != null) {
             val sessions = family(familyId).collection("sessions")
             for (field in listOf("from", "to")) deleteAll(guard { sessions.whereEqualTo(field, user.uid).get() }.documents)
-            guard { family(familyId).collection("members").document(user.uid).delete() }
+            // The anti-spam stamp may only go together with the member record (see firestore.rules).
+            val fam = family(familyId)
+            guard { db.batch().delete(fam.collection("throttle").document(user.uid)).delete(fam.collection("members").document(user.uid)).commit() }
         }
         guard { user.delete() }
     }
@@ -187,20 +191,30 @@ class FirebaseLive(private val quota: QuotaGuard) {
     // ---- Asking (your phone) ---------------------------------------------------------------
 
     fun channel(familyId: () -> String?): LiveChannel = object : LiveChannel {
+        /** When this phone last started a session. shortcut: in memory, so after a restart the rules may refuse one and it asks by text. */
+        @Volatile private var lastStart = 0L
+
         override suspend fun requestLive(person: Person): String {
             val fid = familyId() ?: throw LiveUnavailableException("Not linked")
             refreshSharedUsage()
             if (!quota.canSpend(Plugin.LIVE_SYNC, AskCoordinator.LIVE_SESSION_COST)) throw QuotaExceededException(Plugin.LIVE_SYNC)
+            // The rules allow one new session a minute per phone; don't ask them for a second.
+            val t = System.currentTimeMillis()
+            if (t - lastStart < 60_000) throw TooSoonException()
             val ref = family(fid).collection("sessions").document()
             val me = uid()
             guard {
-                ref.set(mapOf(
-                    "from" to me, "to" to person.liveMemberId, "status" to "requested",
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    // A session lasts 30 minutes; cleanUp deletes it after this if neither phone did.
-                    "expireAt" to expireIn(3600),
-                ))
+                db.batch()
+                    .set(family(fid).collection("throttle").document(me), mapOf("last" to FieldValue.serverTimestamp()))
+                    .set(ref, mapOf(
+                        "from" to me, "to" to person.liveMemberId, "status" to "requested",
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        // A session lasts 30 minutes; cleanUp deletes it after this if neither phone did.
+                        "expireAt" to expireIn(3600),
+                    ))
+                    .commit()
             }
+            lastStart = t
             // Book the whole session against the shared count up front.
             addSharedUsage(AskCoordinator.LIVE_SESSION_COST)
             return ref.id

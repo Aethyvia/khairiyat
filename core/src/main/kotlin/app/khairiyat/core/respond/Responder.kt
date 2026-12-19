@@ -44,6 +44,8 @@ data class ResponderSettings(
     val warnAfterAsksPerHour: Int = 3,
     /** Reply in each asker's own language (from their request). Off: always [replyLanguage]. */
     val matchAsker: Boolean = true,
+    /** When this phone last sent "Come and get me". Live sharing goes faster for a while after. */
+    val helpAt: Instant? = null,
 ) {
     /** The language to write to [p] in, for texts they did not ask for (Help, I've reached...). */
     fun languageFor(p: Person): ReplyLanguage = if (matchAsker) p.language ?: replyLanguage else replyLanguage
@@ -169,7 +171,15 @@ class LiveResponder(
     private val textResponder: TextResponder,
     private val sendText: suspend (Person, String) -> Unit,
     private val now: () -> Instant,
-    private val interval: Duration = Duration.ofSeconds(10),
+    /** How often to check the position while sharing. An update is sent only if due (see below). */
+    private val checkEvery: Duration = Duration.ofSeconds(30),
+    /** Moved at least this far since the last update: send one. */
+    private val movedM: Double = 25.0,
+    /** Not moved: still send one this often, so the asker sees "updated just now". */
+    private val stillEvery: Duration = Duration.ofMinutes(2),
+    /** For this long after "Come and get me", send every [helpEvery] whatever happens. */
+    private val helpFor: Duration = Duration.ofMinutes(30),
+    private val helpEvery: Duration = Duration.ofSeconds(20),
     private val length: Duration = Duration.ofMinutes(30),
     /** Look the street name up again only after moving this far, to save the monthly allowance. */
     private val renameAfterM: Double = 200.0,
@@ -186,18 +196,26 @@ class LiveResponder(
                 uplink.publishPaused(req.sessionId, SmsProtocol.clock(paused, s.zone))
                 return LiveOutcome.PAUSED
             }
+            var sentAt: LatLng? = null
+            var sentTime: Instant? = null
             while (now().isBefore(endsAt)) {
                 if (uplink.isStopped(req.sessionId)) return LiveOutcome.STOPPED_BY_ASKER
-                val fix = location.current(interval) ?: location.lastKnown()?.copy(fresh = false)
-                if (fix != null) {
+                val help = settings().helpAt?.let { now().isBefore(it.plus(helpFor)) } == true
+                val tick = if (help) helpEvery else checkEvery
+                val fix = location.current(tick) ?: location.lastKnown()?.copy(fresh = false)
+                val due = fix != null && (help || sentAt == null || sentTime == null ||
+                    Geo.distanceM(sentAt, fix.at) >= movedM || !now().isBefore(sentTime.plus(stillEvery)))
+                if (fix != null && due) {
                     if (lastNamedAt == null || Geo.distanceM(lastNamedAt, fix.at) > renameAfterM) {
                         name = naming.name(fix.at, s.places)
                         lastNamedAt = fix.at
                     }
                     uplink.publish(req.sessionId, fix, name, endsAt)
                     quota.recordSpend(Plugin.LIVE_SYNC, 1)
+                    sentAt = fix.at
+                    sentTime = now()
                 }
-                delay(interval.toMillis())
+                delay(tick.toMillis())
             }
             uplink.end(req.sessionId)
             return LiveOutcome.FINISHED

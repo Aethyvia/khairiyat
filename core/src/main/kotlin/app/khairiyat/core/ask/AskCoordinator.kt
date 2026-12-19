@@ -28,7 +28,7 @@ import java.time.Instant
 
 /** The live-map side, backed by Firebase on Android. */
 interface LiveChannel {
-    /** Asks [person]'s phone to share live. Returns a session id. May throw [QuotaExceededException]. */
+    /** Asks [person]'s phone to share live. Returns a session id. May throw [QuotaExceededException] or [TooSoonException]. */
     suspend fun requestLive(person: Person): String
 
     /** Positions as they arrive. Ends when the session ends. May fail with [QuotaExceededException]. */
@@ -37,6 +37,9 @@ interface LiveChannel {
     /** The asker stopped watching. */
     suspend fun stopLive(person: Person, sessionId: String)
 }
+
+/** This phone started a live session less than a minute ago (the anti-spam rule). */
+class TooSoonException : Exception("Live map started a moment ago")
 
 sealed interface LiveUpdate {
     data class Position(val fix: Fix, val placeName: String?, val endsAt: Instant) : LiveUpdate
@@ -60,6 +63,8 @@ enum class Via { LIVE, TEXT }
 enum class FallbackReason {
     /** The free allowance ran out, before or during the ask. */
     LIMIT_REACHED,
+    /** A live session was started less than a minute ago. */
+    TOO_SOON,
     /** Their phone did not answer over the internet in time. */
     NO_LIVE_ANSWER,
     /** Live updates stopped arriving. */
@@ -83,8 +88,8 @@ sealed interface AskEvent {
 data class AskTimings(
     /** How long to wait for the first live position before also texting. */
     val firstLiveAnswer: Duration = Duration.ofSeconds(40),
-    /** A live session with no update for this long is treated as gone quiet. */
-    val liveQuiet: Duration = Duration.ofSeconds(90),
+    /** A live session with no update for this long is treated as gone quiet. A still phone updates every 2 minutes. */
+    val liveQuiet: Duration = Duration.ofMinutes(4),
     /** "No reply after 5 minutes". */
     val textReply: Duration = Duration.ofMinutes(5),
 )
@@ -127,6 +132,8 @@ class AskCoordinator(
         } catch (e: QuotaExceededException) {
             quota.markExhausted(e.plugin)
             return FallbackReason.LIMIT_REACHED
+        } catch (e: TooSoonException) {
+            return FallbackReason.TOO_SOON
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -193,8 +200,8 @@ class AskCoordinator(
     }
 
     companion object {
-        /** One write every 10 seconds for 30 minutes, plus the request and the stop. */
-        const val LIVE_SESSION_COST = 182L
+        /** The most a session can cost: one write every 30 seconds for 30 minutes (always moving), plus the request and the stop. Usually far less. */
+        const val LIVE_SESSION_COST = 62L
         private val ANSWERS = setOf(
             SmsProtocol.Kind.HERE, SmsProtocol.Kind.LAST_KNOWN, SmsProtocol.Kind.PAUSED,
         )

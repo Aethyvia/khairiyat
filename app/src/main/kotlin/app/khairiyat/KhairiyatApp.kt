@@ -93,9 +93,12 @@ class AppGraph(private val app: Application) {
 
     val asker = AskCoordinator(mode, quota, liveChannel, texts, now)
 
+    /** When "Come and get me" was last sent from this phone. shortcut: lost if the app restarts, persist it if that matters. */
+    @Volatile var helpAt: java.time.Instant? = null
+
     suspend fun responderSettings(): ResponderSettings {
         val s = settings.current()
-        return ResponderSettings(s.myName, s.people, s.familyCode, s.places, s.pausedUntil, s.replyLanguage, zone, matchAsker = s.matchAsker)
+        return ResponderSettings(s.myName, s.people, s.familyCode, s.places, s.pausedUntil, s.replyLanguage, zone, matchAsker = s.matchAsker, helpAt = helpAt)
     }
 
     val textResponder = TextResponder(::responderSettings, location, naming, now)

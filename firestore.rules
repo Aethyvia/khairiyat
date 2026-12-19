@@ -4,6 +4,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
+    function stamped() { return request.resource.data.keys().hasOnly(['last']) && request.resource.data.last == request.time; }
     function member(fid) { return signedIn() && exists(/databases/$(db)/documents/families/$(fid)/members/$(request.auth.uid)); }
 
     // A 6-number link code lives 15 minutes. Read by exact code only; a phone can list only the codes it made.
@@ -34,11 +35,28 @@ service cloud.firestore {
         allow create, update: if signedIn() && request.auth.uid == uid;
         allow delete: if signedIn() && request.auth.uid == uid;
       }
+      // Anti-spam: one new live session a minute per phone. The asking phone stamps this in the
+      // same write as the session; the session is refused unless the stamp went with it.
+      match /throttle/{uid} {
+        allow get: if member(fid) && uid == request.auth.uid;
+        allow create: if member(fid) && uid == request.auth.uid && stamped();
+        allow update: if member(fid) && uid == request.auth.uid && stamped()
+          && request.time > resource.data.last + duration.value(60, 's');
+        // Only together with leaving the family, so it can't be deleted to skip the wait.
+        allow delete: if signedIn() && uid == request.auth.uid
+          && !existsAfter(/databases/$(db)/documents/families/$(fid)/members/$(request.auth.uid));
+        allow list: if false;
+      }
+
       match /sessions/{sid} {
         allow read: if member(fid);
-        allow create: if member(fid) && request.resource.data.from == request.auth.uid;
-        // Only the asker and the person being asked can change a session.
-        allow update: if member(fid) && request.auth.uid in [resource.data.from, resource.data.to];
+        allow create: if member(fid) && request.resource.data.from == request.auth.uid
+          && getAfter(/databases/$(db)/documents/families/$(fid)/throttle/$(request.auth.uid)).data.last == request.time;
+        // Only the asker and the person being asked can change a session. The shared phone can
+        // send positions for 35 minutes at most (a session is 30), then only end it.
+        allow update: if member(fid) && (request.auth.uid == resource.data.from
+          || (request.auth.uid == resource.data.to && (request.resource.data.status != 'live'
+              || request.time < resource.data.createdAt + duration.value(35, 'm'))));
         // The two phones delete it when it ends; any member may delete one past its expireAt.
         allow delete: if member(fid) && (request.auth.uid in [resource.data.from, resource.data.to]
           || resource.data.expireAt < request.time);

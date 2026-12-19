@@ -117,7 +117,6 @@ fun LiveStatusScreen(nav: NavController) {
     val g = ctx.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val mode by g.mode.state.collectAsStateWithLifecycle()
-    val statuses by g.quota.statuses.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.live_status)
     val word = stringResource(statusWord(mode.isLive, mode.reason))
@@ -129,7 +128,7 @@ fun LiveStatusScreen(nav: NavController) {
             Text(
                 when {
                     mode.isLive -> stringResource(R.string.live_on_for_family)
-                    mode.reason == TextsReason.LIMIT_REACHED -> stringResource(R.string.live_back_at, mode.liveBackAt?.let { Notifications.time(ctx, it) } ?: "")
+                    mode.reason == TextsReason.LIMIT_REACHED -> stringResource(R.string.live_back_at)
                     mode.reason == TextsReason.CHOSEN -> stringResource(R.string.live_chosen_off)
                     mode.reason == TextsReason.NOT_LINKED -> stringResource(R.string.live_not_linked)
                     else -> stringResource(R.string.live_offline)
@@ -139,9 +138,8 @@ fun LiveStatusScreen(nav: NavController) {
         }
         Text(stringResource(R.string.allowance_explain), style = K.t.body1, color = K.c.navy)
         Note(stringResource(R.string.texts_always_work), KIcons.Sms)
-        if (s.plan == Plan.LIVE_UNTIL_LIMIT && BuildConfig.HAS_FIREBASE) {
-            Plugin.entries.forEach { p -> AllowanceBar(p, statuses[p]) }
-            if (!mode.placeNamesOn && mode.isLive) Note(stringResource(R.string.names_paused), KIcons.Pin, bg = K.c.white)
+        if (s.plan == Plan.LIVE_UNTIL_LIMIT && BuildConfig.HAS_FIREBASE && !mode.placeNamesOn && mode.isLive) {
+            Note(stringResource(R.string.names_paused), KIcons.Pin, bg = K.c.white)
         }
         if (BuildConfig.HAS_FIREBASE) {
             ToggleRow(stringResource(R.string.use_live_map), stringResource(R.string.use_live_map_sub), s.plan == Plan.LIVE_UNTIL_LIMIT, {
@@ -177,27 +175,6 @@ fun LiveStatusScreen(nav: NavController) {
     }
 }
 
-@Composable
-private fun AllowanceBar(p: Plugin, st: PluginStatus?) {
-    val ctx = LocalContext.current
-    val used = when (st) {
-        is PluginStatus.Exhausted -> 1f
-        is PluginStatus.Available -> 1f - st.remaining.toFloat() / (p.freeLimit * 0.95f)
-        null -> 0f
-    }.coerceIn(0f, 1f)
-    Card {
-        Text(stringResource(if (p == Plugin.LIVE_SYNC) R.string.plugin_live else R.string.plugin_names), style = K.t.title, color = K.c.navy)
-        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(K.c.lilac)) {
-            Box(Modifier.fillMaxWidth(used).height(14.dp).clip(RoundedCornerShape(7.dp)).background(if (used >= 1f) K.c.crimson else K.c.navy))
-        }
-        Text(
-            if (st is PluginStatus.Exhausted) stringResource(R.string.full_back_at, Notifications.time(ctx, st.until) +
-                if (p == Plugin.PLACE_NAMES) " · " + st.until.atZone(ctx.graph.zone).toLocalDate() else "")
-            else stringResource(if (p == Plugin.LIVE_SYNC) R.string.resets_daily else R.string.resets_monthly, (used * 100).toInt()),
-            style = K.t.small, color = K.c.muted,
-        )
-    }
-}
 
 /** 4.2 Accessibility. */
 @Composable

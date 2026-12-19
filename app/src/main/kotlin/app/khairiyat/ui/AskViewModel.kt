@@ -46,6 +46,9 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
 
     fun ask(person: Person) {
+        // Asking again while their live map is still open reopens it, at no extra cost.
+        val cur = _ui.value
+        if (job?.isActive == true && cur?.person?.id == person.id && cur.phase == Phase.LIVE) return
         job?.cancel()
         _ui.value = AskUi(person)
         job = viewModelScope.launch {
