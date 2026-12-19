@@ -45,6 +45,6 @@ Uses your text messages: a message package is needed. Normal SMS charges from yo
 **Category:** Lifestyle (or Parenting)
 **Tags:** family locator, safety
 **Contact email:** help@aethyvia.com
-**Privacy policy:** the `/privacy` page on the site where you host `site/` (see PUBLISHING.md)
+**Privacy policy:** https://alymurtza.github.io/khairiyat/privacy.html
 
-**Graphics:** `store/icon-512.png` (icon) and `store/feature-graphic-1024x500.png` (feature graphic). You still need 2 to 8 phone screenshots from a real device: Welcome, Mum's home (two big buttons), Asking, the reply with compass, Following, Pause, and Accessibility.
+**Graphics:** `store/icon-512.png` (icon) and `store/feature-graphic-1024x500.png` (feature graphic). Phone screenshots: `store/screenshots/01-welcome.png` to `08-accessibility.png` (Welcome, Mum's home, Find my family, Asking, the reply, Following, Pause, Accessibility).

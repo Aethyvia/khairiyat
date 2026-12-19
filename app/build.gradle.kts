@@ -59,6 +59,8 @@ android {
         buildConfig = true
     }
     androidResources { generateLocaleConfig = true }
+    // The privacy policy shown in the app is the same file as the website's (docs/, served by GitHub Pages).
+    sourceSets["main"].assets.srcDir(rootProject.file("docs"))
 }
 
 dependencies {
@@ -77,7 +79,6 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
-    implementation(libs.compose.ui.text.google.fonts)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.play.services.location)

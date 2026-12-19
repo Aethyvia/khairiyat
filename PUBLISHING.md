@@ -45,18 +45,15 @@ Back up the `.jks` file and both passwords **now** (see the table above). In Pla
 
 ---
 
-## 3. Host the privacy pages (15 minutes, free)
+## 3. Host the privacy pages (5 minutes, free)
 
-Play needs a public privacy policy URL. The pages are ready in `site/` (`index.html`, `privacy.html`, `delete.html`), already filled in with Aethyvia, help@aethyvia.com and 19 December 2026.
+Play needs a public privacy policy URL. The pages are in this repository's `docs/` folder (`index.html`, `privacy.html`, `delete.html`), filled in with Aethyvia, help@aethyvia.com and 19 December 2026. The app shows the same `privacy.html` under Settings → Privacy policy, so the two never differ.
 
-Easiest free host: **GitHub Pages** from a small *public* repository (the app's own repository stays private).
-1. On github.com, create a public repository, e.g. `khairiyat-site`.
-2. Upload the three files from `site/` to it (Add file → Upload files).
-3. Settings → Pages → Source: "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
-4. After a minute the pages are at `https://<your-github-name>.github.io/khairiyat-site/privacy.html` and `/delete.html`.
-5. Put the privacy URL in Play Console (App content → Privacy policy) and in `store/listing.md`.
-
-Any other free static host works too (or a page on aethyvia.com, if you have a website).
+They are served by **GitHub Pages** from this repository, once it is public:
+1. Make the repository public: github.com/alymurtza/khairiyat → Settings → General → Danger Zone → Change visibility → Public.
+2. Settings → Pages → Source: "Deploy from a branch", branch `texts-only` (later `main`, once this work is merged), folder `/docs`. Save.
+3. After a minute the pages are at `https://alymurtza.github.io/khairiyat/privacy.html` and `https://alymurtza.github.io/khairiyat/delete.html`.
+4. Put the privacy URL in Play Console (App content → Privacy policy).
 
 ---
 
@@ -100,7 +97,7 @@ Install a debug build with `./gradlew installDebug`, or in Android Studio press 
 
 Send me anything that fails (a screenshot and what you did), and I'll fix it.
 
-Take **screenshots** for the store while testing (2 to 8 phone screenshots).
+Store screenshots are ready in `store/screenshots/` (taken on the emulator). Swap any for real-phone ones if you like.
 
 ---
 

@@ -301,4 +301,5 @@ S = {
 "updated_now": ("Updated just now", "ابھی تازہ", "Abhi taaza"),
 "feat_package": ("Free app. Uses your texts: a message package is needed.", "مفت ایپ۔ آپ کے پیغام استعمال ہوتے ہیں: میسج پیکج چاہیے۔", "Muft app. Aap ke messages istemal hote hain: message package chahiye."),
 "texts_cost_note": ("Answers are normal texts from this phone. Being followed sends one short text a minute, for up to 30 minutes. A message package is needed.", "جواب اس فون سے عام پیغام ہوتے ہیں۔ دیکھے جانے پر 30 منٹ تک ہر منٹ ایک چھوٹا پیغام جاتا ہے۔ میسج پیکج چاہیے۔", "Jawab is phone se aam message hote hain. Dekhe jane par 30 minute tak har minute ek chhota message jata hai. Message package chahiye."),
+"privacy_policy": ("Privacy policy", "رازداری کی پالیسی", "Raazdari ki policy"),
 }

@@ -172,6 +172,7 @@ class SharingService : LifecycleService() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val s = context.graph.settings.flow.value
         if (s.setupDone && s.role.shares) SharingService.start(context)
     }

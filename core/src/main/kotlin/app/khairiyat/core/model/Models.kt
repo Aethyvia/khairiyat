@@ -60,10 +60,6 @@ enum class ReplyLanguage(val tag: String, val nativeName: String, val latin: Boo
     ROMAN_PUNJABI("pa-Latn", "Roman Punjabi", true),
     ROMAN_SINDHI("sd-Latn", "Roman Sindhi", true),
     ROMAN_PASHTO("ps-Latn", "Roman Pashto", true);
-
-    companion object {
-        fun forTag(tag: String): ReplyLanguage = entries.firstOrNull { it.tag == tag } ?: ROMAN_URDU
-    }
 }
 
 object Phones {

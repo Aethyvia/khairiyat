@@ -36,6 +36,7 @@ import app.khairiyat.ui.screens.HelpSentScreen
 import app.khairiyat.ui.screens.LanguageScreen
 import app.khairiyat.ui.screens.LaunchScreen
 import app.khairiyat.ui.screens.SupportScreen
+import app.khairiyat.ui.screens.PrivacyScreen
 import app.khairiyat.ui.screens.MumHome
 import app.khairiyat.ui.screens.PauseScreen
 import app.khairiyat.ui.screens.PeopleScreen
@@ -129,6 +130,7 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("access") { AccessScreen(nav) }
         composable("reply_text") { ReplyTextScreen(nav) }
         composable("support") { SupportScreen(nav) }
+        composable("privacy") { PrivacyScreen(nav) }
         composable("people_edit") { PeopleScreen(nav, inSettings = true) }
         composable("find_list") { FindListScreen(nav) }
         composable("role_edit") { RoleScreen(nav, inSettings = true) }

@@ -94,6 +94,33 @@ fun SettingsScreen(nav: NavController) {
         }
         NavRow(stringResource(R.string.reply_text_sim), s.replyLanguage.nativeName, { nav.navigate("reply_text") }, KIcons.Sms)
         NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
+        NavRow(stringResource(R.string.privacy_policy), null, { nav.navigate("privacy") }, KIcons.Check)
+    }
+}
+
+/** The privacy policy: the website's page, bundled in the app so it opens with no internet. */
+@Composable
+fun PrivacyScreen(nav: NavController) {
+    val ctx = LocalContext.current
+    val s by ctx.graph.settings.flow.collectAsStateWithLifecycle()
+    val zoom = listOf(100, 115, 135)[s.access.textSize.coerceIn(0, 2)]
+    val title = stringResource(R.string.privacy_policy)
+    KScreen(scroll = false) {
+        TopBar({ nav.popBackStack() }, title)
+        androidx.compose.ui.viewinterop.AndroidView({ c ->
+            android.webkit.WebView(c).apply {
+                settings.textZoom = zoom
+                webViewClient = object : android.webkit.WebViewClient() {
+                    // Links (email, Google's policy) open in their own apps; the page itself stays here.
+                    override fun shouldOverrideUrlLoading(v: android.webkit.WebView, r: android.webkit.WebResourceRequest): Boolean {
+                        if (r.url.scheme == "file") return false
+                        runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, r.url)) }
+                        return true
+                    }
+                }
+                loadUrl("file:///android_asset/privacy.html")
+            }
+        }, Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)))
     }
 }
 

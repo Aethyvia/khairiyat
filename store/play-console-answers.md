@@ -8,7 +8,7 @@ Khairiyat has no server and no accounts. Nothing reaches the developer. The only
 
 **Does your app collect or share any of the required user data types?** Yes. Location goes by SMS to people on the user's list. To be safe, declare it, even though it never reaches us.
 **Is all user data encrypted in transit?** No. SMS messages are not encrypted.
-**Do you provide a way for users to request that their data be deleted?** No account is created, and the developer holds no data. If asked for a URL, give the delete page, which explains this (`/delete` on the site you host).
+**Do you provide a way for users to request that their data be deleted?** No account is created, and the developer holds no data. If asked for a URL, give the delete page, which explains this (https://alymurtza.github.io/khairiyat/delete.html).
 
 | Data type | Collected | Shared | Optional? | Purpose | Notes |
 |---|---|---|---|---|---|

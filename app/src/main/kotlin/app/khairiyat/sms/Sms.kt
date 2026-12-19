@@ -128,6 +128,7 @@ class SmsReceiver : BroadcastReceiver() {
 /** Silent follow texts (see [Follow]) to this app's port. */
 class FollowReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != "android.intent.action.DATA_SMS_RECEIVED") return
         @Suppress("DEPRECATION")
         val pdus = intent.extras?.get("pdus") as? Array<*> ?: return
         val format = intent.getStringExtra("format")
@@ -174,5 +175,3 @@ fun listSims(context: Context): List<Sim> = runCatching {
     @Suppress("MissingPermission")
     sm.activeSubscriptionInfoList.orEmpty().map { Sim(it.subscriptionId, "SIM ${it.simSlotIndex + 1} · ${it.displayName}") }
 }.getOrDefault(emptyList())
-
-val isAtLeastT get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

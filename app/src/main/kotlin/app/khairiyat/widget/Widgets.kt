@@ -35,7 +35,7 @@ class MumWidget : AppWidgetProvider() {
         val who = Notifications.names(c, s.helpers.map { it.name })
         ids.forEach { id ->
             val v = RemoteViews(c.packageName, R.layout.widget_mum)
-            v.setTextViewText(R.id.w_status, c.getString(R.string.can_find_you, who))
+            v.setTextViewText(R.id.w_status, c.getString(R.string.can_find_you, who).replaceFirstChar { it.uppercase() })
             v.setOnClickPendingIntent(R.id.w_reached, PendingIntent.getBroadcast(
                 c, 900, Intent(c, ActionReceiver::class.java).setAction(ActionReceiver.REACHED), PendingIntent.FLAG_IMMUTABLE))
             v.setOnClickPendingIntent(R.id.w_help, Widgets.open(c, "countdown", 901))

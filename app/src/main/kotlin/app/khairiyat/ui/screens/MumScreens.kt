@@ -102,7 +102,7 @@ fun MumHome(nav: NavController) {
     val first = Notifications.names(ctx, s.helpers.map { it.name })
     val paused = s.pausedUntil?.takeIf { it.isAfter(Instant.now()) }
     val title = if (paused != null) stringResource(R.string.paused_until, Notifications.time(ctx, paused))
-        else stringResource(R.string.can_find_you, first)
+        else stringResource(R.string.can_find_you, first).replaceFirstChar { it.uppercase() }
     KScreen {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo(); Spacer(Modifier.weight(1f))

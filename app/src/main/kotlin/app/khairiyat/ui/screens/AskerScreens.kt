@@ -86,7 +86,10 @@ fun AskerHome(nav: NavController) {
     val first = s.finds.firstOrNull()
     if (first == null) {
         KScreen {
-            TopBar(null, stringResource(R.string.add_first), leading = { Logo() })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Logo(); Box(Modifier.weight(1f))
+                Pill(stringResource(R.string.settings), KIcons.Sliders, { nav.navigate("settings") }, bg = K.c.paleYellow)
+            }
             Text(stringResource(R.string.add_first), style = K.t.h1, color = K.c.navy)
             BigButton(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") })
         }
@@ -112,7 +115,7 @@ fun AskerHome(nav: NavController) {
         BigButton(stringResource(R.string.ask_where_x, first.name), KIcons.Send, { nav.navigate("ask/${first.id}") }, holdable = false)
         // Driving to pick them up: their position every minute for 30 minutes.
         BigButton(stringResource(R.string.follow_x, first.name), KIcons.Directions, { nav.navigate("follow/${first.id}") },
-            bg = K.c.yellow, fg = K.c.navy, holdable = false)
+            bg = K.c.white, fg = K.c.navy, holdable = false)
         // Scrolls sideways, so a big family never pushes the buttons off screen.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             s.finds.drop(1).forEach { p ->
@@ -246,13 +249,13 @@ private fun LiveScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVie
     val ago = Duration.between(fix.time, nowT).seconds.coerceAtLeast(0)
     val me = u.me
     Column(Modifier.fillMaxSize().background(K.c.white).verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(340.dp)) {
-            Radar(u.person.name, me?.let { Geo.bearingDeg(it, fix.at) }, me?.let { Geo.distanceM(it, fix.at) }, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxWidth().background(K.c.radar1)) {
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill(stringResource(R.string.back), KIcons.Back, { nav.popBackStack() }, bg = K.c.white)
                 Box(Modifier.weight(1f))
                 Pill(stringResource(R.string.live_left, minsLeft), null, {}, bg = K.c.navy, fg = K.c.white)
             }
+            Radar(u.person.name, me?.let { Geo.bearingDeg(it, fix.at) }, me?.let { Geo.distanceM(it, fix.at) }, Modifier.height(280.dp))
         }
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(u.placeName ?: me?.let { Geo.relative(it, fix.at) } ?: stringResource(R.string.place_on_map), style = K.t.h1, color = K.c.navy)
@@ -297,12 +300,13 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
     else place ?: stringResource(R.string.place_on_map)
     val listen = title
     Column(Modifier.fillMaxSize().background(K.c.white).verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(380.dp)) {
-            Radar(u.person.name, me?.let { Geo.bearingDeg(it, fix.at) }, me?.let { Geo.distanceM(it, fix.at) }, Modifier.fillMaxSize())
+        // Top bar above the radar, so the pin is never hidden behind a button.
+        Column(Modifier.fillMaxWidth().background(K.c.radar1)) {
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(20.dp)) {
                 Pill(stringResource(R.string.back), KIcons.Back, { nav.popBackStack() }, bg = K.c.white)
                 Box(Modifier.weight(1f)); ListenButton(listen)
             }
+            Radar(u.person.name, me?.let { Geo.bearingDeg(it, fix.at) }, me?.let { Geo.distanceM(it, fix.at) }, Modifier.height(320.dp))
         }
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, style = K.t.h1, color = K.c.navy)

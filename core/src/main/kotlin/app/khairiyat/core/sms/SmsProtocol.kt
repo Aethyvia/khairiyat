@@ -21,7 +21,6 @@ import java.util.Locale
  * so Mum can reply in Punjabi to a son whose phone is set to English.
  */
 object SmsProtocol {
-    const val PREFIX = "Khairiyat:"
     private const val LINK = "maps.google.com/?q="
 
     private val REQUEST: Regex = run {

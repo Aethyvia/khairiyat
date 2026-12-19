@@ -365,6 +365,3 @@ fun Note(text: String, icon: ImageVector = KIcons.Sms, bg: Color = K.c.paleYello
         Text(text, style = K.t.small, color = K.c.navy, modifier = Modifier.weight(1f))
     }
 }
-
-@Composable
-fun RowScope.Half(content: @Composable () -> Unit) = Box(Modifier.weight(1f).fillMaxHeight()) { content() }
