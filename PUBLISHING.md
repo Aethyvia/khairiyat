@@ -83,6 +83,9 @@ Install a debug build with `./gradlew installDebug`, or in Android Studio press 
 
 - [ ] Setup on both phones: Mum shares, you find. Permissions, the battery step, the self-test.
 - [ ] Ask by text with mobile data **off** on both phones. The reply arrives and the map link opens.
+- [ ] While asking: the bubble goes Sending → Sent → "Delivered to Mum's phone" (the last needs delivery reports from the network). With no signal it shows "Not sent" and Try again.
+- [ ] When the answer comes: an "Mum answered" notification with Open in Maps and Call. Tapping it opens her full answer. On home, "See full answer" opens it too.
+- [ ] A phone that both finds and shares: the Find family / My sharing switch at the top works both ways.
 - [ ] Same with Mum's phone **locked in a pocket for 30+ minutes**, and again after a restart.
 - [ ] **Follow (most important to check on real SIMs):** tap "Follow … for 30 min". Mum's phone shows "… can see you live". Walk or drive: the distance and "Updated … ago" change about once a minute, and **nothing new shows in either Messages app** (silent texts).
   - If updates only start after about 3 minutes and then arrive as normal texts, your network drops silent texts. That still works, but it fills Messages. Try with SIMs from different networks (Jazz, Zong, Telenor, Ufone) and tell me which ones drop them.
