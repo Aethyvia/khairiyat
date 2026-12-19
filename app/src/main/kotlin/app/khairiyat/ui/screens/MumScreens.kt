@@ -296,7 +296,7 @@ fun PlacesScreen(nav: NavController) {
     KScreen {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
-        Text(stringResource(if (g.firebase != null) R.string.places_sub_live else R.string.places_sub), style = K.t.body1, color = K.c.navy)
+        Text(stringResource(R.string.places_sub), style = K.t.body1, color = K.c.navy)
         s.places.forEach { p ->
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {

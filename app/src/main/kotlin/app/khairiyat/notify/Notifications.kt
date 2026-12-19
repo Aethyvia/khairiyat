@@ -19,10 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.khairiyat.MainActivity
 import app.khairiyat.R
-import app.khairiyat.core.mode.ModeState
-import app.khairiyat.core.mode.TextsReason
 import app.khairiyat.core.model.Person
-import app.khairiyat.core.respond.LiveOutcome
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.data.AppSettings
 import app.khairiyat.graph
@@ -35,7 +32,6 @@ import java.util.Locale
 object Notifications {
     const val SHARING_ID = 1
     private const val HELP_ID = 2
-    private const val MODE_ID = 3
     private const val LOCATION_ID = 4
     private const val CH_SHARING = "sharing"
     private const val CH_ALERTS = "alerts"
@@ -120,10 +116,7 @@ object Notifications {
         say(c, "$title. $text")
     }
 
-    fun watchEnded(c: Context, asker: Person, outcome: LiveOutcome) {
-        NotificationManagerCompat.from(c).cancel(200 + asker.id.hashCode() % 1000)
-        if (outcome == LiveOutcome.MOVED_TO_TEXTS) located(c, asker, null)
-    }
+    fun watchEnded(c: Context, asker: Person) = NotificationManagerCompat.from(c).cancel(200 + asker.id.hashCode() % 1000)
 
     fun tooManyAsks(c: Context, asker: Person) {
         post(c, 300 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, c.getString(R.string.n_many_title, asker.name), c.getString(R.string.n_many_text))
@@ -178,17 +171,6 @@ object Notifications {
         post(c, 500 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, detail)
             .setContentIntent(open(c, "home", 70))
             .addAction(0, c.getString(R.string.call), dial(c, who.phone, 71)).build())
-    }
-
-    /** Shown once when the app moves between live and texts. Never alarming: texts keep working. */
-    fun modeChanged(c: Context, m: ModeState) {
-        val (title, text) = when {
-            m.isLive -> c.getString(R.string.n_live_back) to c.getString(R.string.n_live_back_text)
-            m.reason == TextsReason.LIMIT_REACHED -> c.getString(R.string.n_live_paused) to
-                c.getString(R.string.n_live_paused_text, m.liveBackAt?.let { time(c, it) } ?: "")
-            else -> return
-        }
-        post(c, MODE_ID, base(c, CH_SHARING, title, text).setContentIntent(open(c, "live_status", 80)).setAutoCancel(true).build())
     }
 
     /** "Ali", "Ali and Sana", or "Ali, Sana and 3 more": never a long list of names. */

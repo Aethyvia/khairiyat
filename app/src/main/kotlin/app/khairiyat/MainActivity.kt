@@ -35,10 +35,8 @@ import app.khairiyat.ui.screens.HelpAlertScreen
 import app.khairiyat.ui.screens.HelpSentScreen
 import app.khairiyat.ui.screens.LanguageScreen
 import app.khairiyat.ui.screens.LaunchScreen
-import app.khairiyat.ui.screens.LiveStatusScreen
 import app.khairiyat.ui.screens.SupportScreen
 import app.khairiyat.ui.screens.MumHome
-import app.khairiyat.ui.screens.PairScreen
 import app.khairiyat.ui.screens.PauseScreen
 import app.khairiyat.ui.screens.PeopleScreen
 import app.khairiyat.ui.screens.PermsScreen
@@ -106,7 +104,6 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("language") { LanguageScreen(nav) }
         composable("role") { RoleScreen(nav) }
         composable("people") { PeopleScreen(nav) }
-        composable("pair") { PairScreen(nav) }
         composable("perms") { PermsScreen(nav) }
         composable("awake") { AwakeScreen(nav) }
         composable("test") { TestScreen(nav) }
@@ -116,7 +113,8 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("add_person?setup={setup}", listOf(navArgument("setup") { type = NavType.BoolType; defaultValue = false })) {
             AddPersonScreen(nav, it.arguments?.getBoolean("setup") ?: false)
         }
-        composable("ask/{id}") { AskFlow(nav, it.arguments?.getString("id") ?: "", ask) }
+        composable("ask/{id}") { AskFlow(nav, it.arguments?.getString("id") ?: "", ask, follow = false) }
+        composable("follow/{id}") { AskFlow(nav, it.arguments?.getString("id") ?: "", ask, follow = true) }
         composable("help/{id}") { HelpAlertScreen(nav, it.arguments?.getString("id") ?: "") }
         // 3. Mum's phone
         composable("mum_home") { MumHome(nav) }
@@ -130,13 +128,11 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("settings") { SettingsScreen(nav) }
         composable("access") { AccessScreen(nav) }
         composable("reply_text") { ReplyTextScreen(nav) }
-        composable("live_status") { LiveStatusScreen(nav) }
         composable("support") { SupportScreen(nav) }
         composable("people_edit") { PeopleScreen(nav, inSettings = true) }
         composable("find_list") { FindListScreen(nav) }
         composable("role_edit") { RoleScreen(nav, inSettings = true) }
         composable("language_edit") { LanguageScreen(nav, inSettings = true) }
-        composable("pair_edit") { PairScreen(nav, inSettings = true) }
         composable("awake_edit") { AwakeScreen(nav, inSettings = true) }
     }
 }

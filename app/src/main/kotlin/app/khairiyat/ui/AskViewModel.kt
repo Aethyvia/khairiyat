@@ -4,8 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.khairiyat.core.ask.AskEvent
-import app.khairiyat.core.ask.FallbackReason
-import app.khairiyat.core.ask.Via
+import app.khairiyat.core.geo.Geo
 import app.khairiyat.core.model.Fix
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.Person
@@ -13,6 +12,7 @@ import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.data.LastHeard
 import app.khairiyat.graph
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,11 +25,9 @@ enum class Phase { ASKING, LIVE, HERE, LAST_KNOWN, PAUSED, NO_REPLY, LIVE_ENDED 
 /** Everything the asking screens show. One per ask. */
 data class AskUi(
     val person: Person,
+    val follow: Boolean = false,
     val phase: Phase = Phase.ASKING,
-    val via: Via = Via.TEXT,
     val startedAt: Instant = Instant.now(),
-    /** Set when live was tried, or meant to be, and texts took over. Shown as a calm line. */
-    val switched: FallbackReason? = null,
     val fix: Fix? = null,
     val placeName: String? = null,
     val liveEndsAt: Instant? = null,
@@ -44,21 +42,28 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow<AskUi?>(null)
     val ui: StateFlow<AskUi?> = _ui.asStateFlow()
     private var job: Job? = null
+    private var namedAt: LatLng? = null
 
-    fun ask(person: Person) {
+    /** [follow]: keep getting their position for 30 minutes after the reply. */
+    fun ask(person: Person, follow: Boolean) {
         job?.cancel()
-        _ui.value = AskUi(person)
+        namedAt = null
+        _ui.value = AskUi(person, follow)
         job = viewModelScope.launch {
-            // Your own position, for the compass. From this phone's GPS, not the internet.
+            // Your own position, for distance and direction. Kept fresh while following (driving to them).
             launch {
-                val me = g.location.lastKnown() ?: g.location.current(Duration.ofSeconds(20))
-                me?.let { f -> _ui.value = _ui.value?.copy(me = f.at) }
+                while (true) {
+                    val me = g.location.current(Duration.ofSeconds(20)) ?: g.location.lastKnown()
+                    me?.let { f -> _ui.value = _ui.value?.copy(me = f.at) }
+                    if (_ui.value?.follow != true) break
+                    delay(30_000)
+                }
             }
-            g.asker.ask(person, familyCodeFor(person)).collect { e -> _ui.value = _ui.value?.let { reduce(it, e) } }
+            g.asker.ask(g.person(person.id) ?: person, familyCodeFor(person), follow).collect { e -> _ui.value = _ui.value?.let { reduce(it, e) } }
         }
     }
 
-    /** "Stop watching": ends the live session early. */
+    /** "Stop following": ends early; their phone is told to stop sending. */
     fun stop() {
         job?.cancel()
         _ui.value = _ui.value?.copy(phase = Phase.LIVE_ENDED)
@@ -66,12 +71,23 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun familyCodeFor(p: Person) = p.code ?: g.settings.flow.value.familyCode
 
+    /** Silent updates carry no street name: this phone looks it up, free, when they have moved. */
+    private fun nameIfMoved(at: LatLng) {
+        val last = namedAt
+        if (last != null && Geo.distanceM(last, at) < 100) return
+        namedAt = at
+        viewModelScope.launch {
+            val name = g.naming.name(at, g.settings.current().places)
+            _ui.value = _ui.value?.let { if (it.fix?.at == at) it.copy(placeName = name) else it }
+        }
+    }
+
     private fun reduce(s: AskUi, e: AskEvent): AskUi = when (e) {
-        is AskEvent.Asking -> s.copy(via = e.via, startedAt = e.at)
-        is AskEvent.SwitchedToTexts -> s.copy(via = Via.TEXT, switched = e.reason, phase = Phase.ASKING)
+        is AskEvent.Asking -> s.copy(startedAt = e.at)
         is AskEvent.Live -> {
-            g.inbox.record(LastHeard(s.person.id, SmsProtocol.Kind.HERE, e.placeName, e.fix.at, e.fix.accuracyM, e.fix.batteryPct, e.fix.time, viaLive = true))
-            s.copy(phase = Phase.LIVE, fix = e.fix, placeName = e.placeName, liveEndsAt = e.endsAt)
+            g.inbox.record(LastHeard(s.person.id, SmsProtocol.Kind.HERE, null, e.fix.at, e.fix.accuracyM, e.fix.batteryPct, e.fix.time, viaLive = true))
+            if (s.phase == Phase.LIVE) nameIfMoved(e.fix.at) else namedAt = e.fix.at
+            s.copy(phase = Phase.LIVE, fix = e.fix, liveEndsAt = e.endsAt)
         }
         is AskEvent.TextReply -> {
             val r = e.reply
@@ -82,5 +98,9 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         is AskEvent.Paused -> s.copy(phase = Phase.PAUSED, backAt = e.backAt)
         AskEvent.NoReply -> s.copy(phase = Phase.NO_REPLY)
         AskEvent.LiveEnded -> s.copy(phase = Phase.LIVE_ENDED)
+        AskEvent.SilentFailed -> {
+            viewModelScope.launch { g.settings.update { st -> st.copy(people = st.people.map { if (it.id == s.person.id) it.copy(silentTexts = false) else it }) } }
+            s
+        }
     }
 }

@@ -19,8 +19,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
-import app.khairiyat.core.mode.Mode
-import app.khairiyat.core.respond.LiveOutcome
 import app.khairiyat.core.respond.TextDecision
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.graph
@@ -29,23 +27,15 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Duration
 
 /**
  * Runs all the time on the phone that is found (Mum's). It shows the "Sharing" notification
- * with I've reached and Pause, answers text requests, and in live mode also listens for
- * requests over the internet. When the mode changes, it simply starts or stops the live part;
- * the text part never stops.
+ * with I've reached and Pause, and answers text requests.
  */
 class SharingService : LifecycleService() {
-    private var liveJob: Job? = null
     private var lastBattery = 100
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -78,44 +68,6 @@ class SharingService : LifecycleService() {
                 registerGeofences()
             }
         }
-
-        // The live part: on while the mode is live and this phone is linked, off otherwise.
-        lifecycleScope.launch {
-            combine(graph.mode.state.map { it.mode }, graph.settings.flow.map { it.familyId }) { m, f -> m to f }
-                .distinctUntilChanged()
-                .collectLatest { (m, fid) ->
-                    liveJob?.cancel()
-                    if (m == Mode.LIVE && fid != null) liveJob = launch { serveLive(fid) }
-                }
-        }
-    }
-
-    private suspend fun serveLive(fid: String) {
-        val fb = graph.firebase ?: return
-        val responder = graph.liveResponder ?: return
-        val me = runCatching { fb.uid() }.getOrNull() ?: return
-        // Match linked phones to people on Mum's list, by phone number.
-        lifecycleScope.launch {
-            fb.members(fid).catch { }.collect { members ->
-                graph.settings.update { s ->
-                    s.copy(people = s.people.map { p ->
-                        // Newest first: a reinstalled phone joins again and leaves its old record behind.
-                        val m = members.filter { app.khairiyat.core.model.Phones.same(it.phone, p.phone) }.maxByOrNull { it.joinedAt }
-                        if (m != null && m.memberId != me) p.copy(liveMemberId = m.memberId) else p
-                    })
-                }
-            }
-        }
-        fb.requests(fid, me)
-            .catch { e -> if (e is app.khairiyat.core.mode.QuotaExceededException) graph.quota.markExhausted(e.plugin) }
-            .collect { req ->
-                lifecycleScope.launch {
-                    val asker = graph.settings.flow.value.people.firstOrNull { it.liveMemberId == req.fromMemberId }
-                    if (asker != null) { Ringer.loud(this@SharingService); Notifications.beingWatched(this@SharingService, asker, Duration.ofMinutes(30)) }
-                    val outcome = responder.serve(req)
-                    if (asker != null && outcome != LiveOutcome.IGNORED) Notifications.watchEnded(this@SharingService, asker, outcome)
-                }
-            }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -198,6 +150,7 @@ class SharingService : LifecycleService() {
             if (!graph.settings.current().role.shares) return
             when (val d = graph.textResponder.onText(from, body)) {
                 TextDecision.Ignore -> Unit
+                is TextDecision.Stop -> Following.stop(d.from)
                 is TextDecision.Reply -> {
                     Ringer.loud(c) // so she hears them if they call next
                     graph.smsSender.send(d.to.phone, d.body, tag = "reply:${d.to.id}")
@@ -205,6 +158,9 @@ class SharingService : LifecycleService() {
                     d.learned?.let { lang -> graph.settings.update { it.withLanguage(d.to.id, lang) } }
                     Notifications.located(c, d.to, SmsProtocol.parse(d.body))
                     if (d.tooManyAsks) Notifications.tooManyAsks(c, d.to)
+                    val p = SmsProtocol.parse(d.body)
+                    // Paused or location off: the reply said so, and there is nothing to follow.
+                    if (d.follow && p != null && p.kind != SmsProtocol.Kind.PAUSED && !p.locationOff) Following.start(c, d.to, d.plain)
                 }
             }
         }
@@ -271,12 +227,11 @@ object MumActions {
     fun help(context: Context) {
         val g = context.graph
         g.inbox.clearComing()
-        g.helpAt = g.now()
         g.scope.launch {
             val s = g.settings.current()
             val t = g.now()
             val fix = g.location.current(Duration.ofSeconds(20)) ?: g.location.lastKnown()
-            val name = fix?.let { g.naming.name(it.at, s.places, allowRemote = false) }
+            val name = fix?.let { g.naming.name(it.at, s.places, allowLookup = false) }
             s.helpers.forEach {
                 val body = SmsProtocol.help(
                     s.languageFor(it), s.myName, name, SmsProtocol.clock(fix?.time ?: t, g.zone),
@@ -290,7 +245,6 @@ object MumActions {
 
     fun mistake(context: Context) {
         val g = context.graph
-        g.helpAt = null
         g.scope.launch {
             val s = g.settings.current()
             s.helpers.forEach { g.smsSender.send(it.phone, SmsProtocol.mistake(s.languageFor(it)), tag = "mistake:${it.id}") }

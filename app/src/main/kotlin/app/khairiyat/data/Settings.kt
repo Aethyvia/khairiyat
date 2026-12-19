@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.khairiyat.core.mode.Plan
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.model.ReplyLanguage
@@ -44,7 +43,6 @@ data class AppSettings(
     val language: String = "en",            // en, ur, ur-Latn
     val role: Role = Role.SHARE,
     val myName: String = "",
-    val plan: Plan = Plan.LIVE_UNTIL_LIMIT,
     /** Who can ask this phone (Mum's side), or whom this phone asks (your side). */
     val people: List<Person> = emptyList(),
     val familyCode: String = "%04d".format(Random.nextInt(1000, 10000)),
@@ -59,12 +57,8 @@ data class AppSettings(
     val simId: Int = -1,
     val lowBatteryAt: Int = 10,
     val dailyCheck: Boolean = true,
-    val familyId: String? = null,
     val access: Accessibility = Accessibility(),
 ) {
-    /** This phone's own live family (for those who find it) and the families of people it finds. */
-    val families get() = (listOfNotNull(familyId) + people.mapNotNull { it.familyId }).distinct()
-    val linked get() = families.isNotEmpty()
     /** Who can find you. */
     val helpers get() = people.filter { it.canAsk }
     /** Who you can find. */
@@ -103,16 +97,15 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
     companion object {
         fun encode(s: AppSettings): String = JSONObject().apply {
             put("setupDone", s.setupDone); put("language", s.language); put("role", s.role.name)
-            put("myName", s.myName); put("plan", s.plan.name); put("familyCode", s.familyCode)
+            put("myName", s.myName); put("familyCode", s.familyCode)
             put("tellOnArrive", s.tellOnArrive); put("pausedUntil", s.pausedUntil?.toEpochMilli() ?: 0L)
             put("replyLanguage", s.replyLanguage.name); put("matchAsker", s.matchAsker); put("simId", s.simId)
             put("lowBatteryAt", s.lowBatteryAt); put("dailyCheck", s.dailyCheck)
-            put("familyId", s.familyId ?: "")
             put("people", JSONArray().apply {
                 s.people.forEach { p ->
                     put(JSONObject().put("id", p.id).put("name", p.name).put("phone", p.phone)
-                        .put("canAsk", p.canAsk).put("live", p.liveMemberId ?: "").put("lang", p.language?.name ?: "")
-                        .put("findable", p.findable).put("code", p.code ?: "").put("fid", p.familyId ?: ""))
+                        .put("canAsk", p.canAsk).put("lang", p.language?.name ?: "")
+                        .put("findable", p.findable).put("code", p.code ?: "").put("silent", p.silentTexts?.toString() ?: ""))
                 }
             })
             put("places", JSONArray().apply {
@@ -137,18 +130,15 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 language = o.optString("language", d.language),
                 role = role,
                 myName = o.optString("myName"),
-                plan = runCatching { Plan.valueOf(o.getString("plan")) }.getOrDefault(d.plan),
                 people = o.optJSONArray("people")?.let { arr ->
                     (0 until arr.length()).map { i ->
                         val p = arr.getJSONObject(i)
-                        // Before the two lists, one list meant "can find me" on Mum's side and "I find" on yours.
-                        val old = !p.has("findable")
                         Person(p.getString("id"), p.getString("name"), p.getString("phone"),
-                            p.optBoolean("canAsk", true) && !(old && role == Role.FIND),
-                            p.optString("live").ifEmpty { null },
-                            p.optString("lang").let { l -> ReplyLanguage.entries.firstOrNull { it.name == l } },
-                            findable = if (old) role.asks else p.getBoolean("findable"),
-                            code = p.optString("code").ifEmpty { null }, familyId = p.optString("fid").ifEmpty { null })
+                            canAsk = p.optBoolean("canAsk", true),
+                            language = p.optString("lang").let { l -> ReplyLanguage.entries.firstOrNull { it.name == l } },
+                            findable = p.optBoolean("findable"),
+                            code = p.optString("code").ifEmpty { null },
+                            silentTexts = p.optString("silent").toBooleanStrictOrNull())
                     }.filter { it.canAsk || it.findable }
                 } ?: emptyList(),
                 familyCode = o.optString("familyCode", d.familyCode),
@@ -165,7 +155,6 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 simId = o.optInt("simId", -1),
                 lowBatteryAt = o.optInt("lowBatteryAt", 10),
                 dailyCheck = o.optBoolean("dailyCheck", true),
-                familyId = o.optString("familyId").ifEmpty { null },
                 access = if (a == null) Accessibility() else Accessibility(
                     a.optInt("size", 2), a.optBoolean("contrast"), a.optBoolean("bold", true), a.optBoolean("listen", true),
                     a.optBoolean("say", true), a.optBoolean("flash"), a.optInt("hold", 1), a.optBoolean("vibrate", true),

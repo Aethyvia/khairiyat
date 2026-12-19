@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,15 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.khairiyat.R
-import app.khairiyat.core.ask.FallbackReason
-import app.khairiyat.core.ask.Via
 import app.khairiyat.core.geo.Geo
-import app.khairiyat.core.mode.ModeState
-import app.khairiyat.core.mode.TextsReason
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.sms.SmsProtocol
-import app.khairiyat.core.mode.Plan
 import app.khairiyat.graph
 import app.khairiyat.notify.ActionReceiver
 import app.khairiyat.notify.Notifications
@@ -64,27 +58,15 @@ import app.khairiyat.ui.components.ListenButton
 import app.khairiyat.ui.components.Logo
 import app.khairiyat.ui.components.Note
 import app.khairiyat.ui.components.Pill
-import app.khairiyat.ui.components.PinBubble
 import app.khairiyat.ui.components.Radar
 import app.khairiyat.ui.components.Step
 import app.khairiyat.ui.components.TopBar
 import app.khairiyat.ui.theme.K
 import app.khairiyat.ui.theme.KIcons
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.maps.android.compose.Circle
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.MarkerComposable
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
-import com.google.android.gms.maps.model.LatLng as GLatLng
-
-private fun GLL(p: LatLng) = GLatLng(p.lat, p.lng)
 
 @Composable
 fun precisionText(acc: Float?): Pair<String, String> = when (acc?.let(Geo::precision)) {
@@ -93,26 +75,12 @@ fun precisionText(acc: Float?): Pair<String, String> = when (acc?.let(Geo::preci
     else -> stringResource(R.string.wide) to stringResource(R.string.within_area)
 }
 
-/** One calm line on how this phone is asking right now. Never an alarm: texts always work. */
-@Composable
-fun ModeLine(m: ModeState) {
-    val ctx = LocalContext.current
-    val text = when {
-        m.isLive -> stringResource(R.string.mode_live)
-        m.reason == TextsReason.LIMIT_REACHED -> stringResource(R.string.mode_limit)
-        m.reason == TextsReason.OFFLINE -> stringResource(R.string.mode_offline)
-        else -> stringResource(R.string.mode_texts)
-    }
-    Note(text, if (m.isLive) KIcons.Wifi else KIcons.Sms, bg = K.c.paleYellow)
-}
-
 /** 2.1 Your home: Where's Mum? */
 @Composable
 fun AskerHome(nav: NavController) {
     val g = LocalContext.current.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val heard by g.inbox.last.collectAsStateWithLifecycle()
-    val mode by g.mode.state.collectAsStateWithLifecycle()
     var me by remember { mutableStateOf<LatLng?>(null) }
     LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
     val first = s.finds.firstOrNull()
@@ -125,7 +93,6 @@ fun AskerHome(nav: NavController) {
         return
     }
     val h = heard[first.id]
-    val live = mode.isLive && first.liveToThem
     KScreen {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo(); Box(Modifier.weight(1f))
@@ -142,9 +109,10 @@ fun AskerHome(nav: NavController) {
                 h?.batteryPct?.let { Fact(KIcons.Battery, "$it%", "") }
             }
         }
-        ModeLine(mode)
-        BigButton(stringResource(if (live) R.string.see_x_live else R.string.ask_where_x, first.name), KIcons.Send,
-            { nav.navigate("ask/${first.id}") }, holdable = false)
+        BigButton(stringResource(R.string.ask_where_x, first.name), KIcons.Send, { nav.navigate("ask/${first.id}") }, holdable = false)
+        // Driving to pick them up: their position every minute for 30 minutes.
+        BigButton(stringResource(R.string.follow_x, first.name), KIcons.Directions, { nav.navigate("follow/${first.id}") },
+            bg = K.c.yellow, fg = K.c.navy, holdable = false)
         // Scrolls sideways, so a big family never pushes the buttons off screen.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             s.finds.drop(1).forEach { p ->
@@ -176,14 +144,14 @@ fun FindListScreen(nav: NavController) {
         s.finds.forEach { p ->
             PersonRow(p.name, p.phone) {
                 // Still on your other list: only stops you asking them.
-                scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(findable = false, code = null, familyId = null) } } }
+                scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(findable = false, code = null) } } }
             }
         }
         Pill(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") }, bg = K.c.white)
     }
 }
 
-/** Add someone to ask: their number, the family code, and (optional) the link code for the live map. */
+/** Add someone to ask: their number and the family code on their phone. */
 @Composable
 fun AddPersonScreen(nav: NavController, setup: Boolean) {
     val g = LocalContext.current.graph
@@ -192,10 +160,7 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    var link by remember { mutableStateOf("") }
-    var myPhone by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
-    var busy by remember { mutableStateOf(false) }
     val pick = rememberContactPicker { n, p -> name = n; phone = p }
     val title = stringResource(R.string.add_person)
     KScreen {
@@ -205,37 +170,19 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
         KField(name, { name = it }, stringResource(R.string.their_name))
         KField(phone, { phone = it }, stringResource(R.string.their_number), number = true)
         KField(code, { code = it.filter(Char::isDigit).take(4) }, stringResource(R.string.family_code_4), number = true)
-        if (g.firebase != null) {
-            Card {
-                Text(stringResource(R.string.link_live_title), style = K.t.title, color = K.c.navy)
-                Text(stringResource(R.string.link_live_sub), style = K.t.small, color = K.c.muted)
-                KField(link, { link = it.filter(Char::isDigit).take(6) }, stringResource(R.string.link_code_6), number = true)
-                if (link.isNotEmpty()) KField(myPhone, { myPhone = it }, stringResource(R.string.your_number), number = true)
-            }
-        }
         error?.let { Note(stringResource(it), KIcons.Warning) }
         BigButton(stringResource(R.string.save), KIcons.Check, {
             if (name.isBlank() || phone.filter(Char::isDigit).length < 7 || code.length != 4) { error = R.string.add_error; return@BigButton }
-            // Mum's phone matches a linked phone to her list by its number: without it, live requests are ignored.
-            if (link.isNotEmpty() && myPhone.filter(Char::isDigit).length < 7) { error = R.string.add_error_my_number; return@BigButton }
-            busy = true
             scope.launch {
-                var liveId: String? = null
-                var fid: String? = null
-                if (link.length == 6) {
-                    val r = runCatching { g.firebase?.joinWithCode(link, s.myName.ifBlank { "Family" }, myPhone) }.getOrNull()
-                    if (r == null) { error = R.string.link_failed } else { liveId = r.memberId; fid = r.familyId }
-                }
-                // Their code and live family stay with them: asking several people never mixes them up,
+                // Their code stays with them: asking several people never mixes them up,
                 // and this phone's own code (for those who find it) is left alone.
                 g.settings.update { st ->
                     val same = st.people.firstOrNull { app.khairiyat.core.model.Phones.same(it.phone, phone) }
                     st.copy(people = if (same != null) st.people.map {
-                        if (it.id == same.id) it.copy(findable = true, code = code, familyId = fid ?: it.familyId, liveMemberId = liveId ?: it.liveMemberId) else it
+                        if (it.id == same.id) it.copy(findable = true, code = code) else it
                     } else st.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), phone.trim(), canAsk = false,
-                        liveMemberId = liveId, findable = true, code = code, familyId = fid))
+                        findable = true, code = code))
                 }
-                busy = false
                 if (setup) nav.navigate("perms") else nav.popBackStack()
             }
         })
@@ -244,12 +191,15 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
 
 /** 2.2 to 2.6: one ask, from "Asking" to her answer, whichever way it comes. */
 @Composable
-fun AskFlow(nav: NavController, personId: String, vm: AskViewModel) {
+fun AskFlow(nav: NavController, personId: String, vm: AskViewModel, follow: Boolean) {
     val g = LocalContext.current.graph
     val person = g.person(personId) ?: run { nav.popBackStack(); return }
     val ui by vm.ui.collectAsStateWithLifecycle()
     // Every way here is an Ask button: carry on with one still running, otherwise ask afresh (never show an old answer).
-    LaunchedEffect(personId) { if (ui?.person?.id != personId || ui?.phase !in listOf(Phase.ASKING, Phase.LIVE)) vm.ask(person) }
+    LaunchedEffect(personId, follow) {
+        val u = ui
+        if (u?.person?.id != personId || u.follow != follow || u.phase !in listOf(Phase.ASKING, Phase.LIVE)) vm.ask(person, follow)
+    }
     val u = ui ?: return
     when (u.phase) {
         Phase.ASKING -> AskingScreen(nav, u)
@@ -261,13 +211,12 @@ fun AskFlow(nav: NavController, personId: String, vm: AskViewModel) {
     }
 }
 
-/** 2.2 Asking. In live mode step 1 says "Asked over the internet"; if it moves to texts, step 1 says so. */
+/** 2.2 Asking: the text is out, waiting for the reply. */
 @Composable
 private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
     val ctx = LocalContext.current
     val s by ctx.graph.settings.flow.collectAsStateWithLifecycle()
     val sent = Notifications.time(ctx, u.startedAt)
-    val viaLive = u.via == Via.LIVE
     val code = u.person.code ?: s.familyCode
     val title = SmsProtocol.requestText(code, s.replyLanguage).substringBeforeLast(' ')
     KScreen {
@@ -276,43 +225,17 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
             Text(title, style = K.t.h1, color = K.c.yellow)
             Text(stringResource(R.string.sent_with_code, sent, code), style = K.t.small, color = K.c.white)
         }
-        u.switched?.let { SwitchedNote(nav, it) }
         Card {
-            Step("1", stringResource(if (viaLive) R.string.asked_internet else R.string.text_sent),
-                stringResource(if (viaLive) R.string.texts_ready else R.string.no_internet_needed), true, false)
+            Step("1", stringResource(R.string.text_sent), stringResource(R.string.no_internet_needed), true, false)
             Step("2", stringResource(R.string.checking, u.person.name), stringResource(R.string.can_take_minute), false, true)
-            Step("3", stringResource(if (viaLive) R.string.live_opens else R.string.answer_comes),
-                stringResource(if (viaLive) R.string.shows_30 else R.string.as_normal_text), false, false)
+            Step("3", stringResource(if (u.follow) R.string.updates_30 else R.string.answer_comes),
+                stringResource(if (u.follow) R.string.updates_silent else R.string.as_normal_text), false, false)
         }
         Note(stringResource(R.string.waiting_note), KIcons.Clock, bg = K.c.white)
     }
 }
 
-/** Why this ask went by text. At the daily limit, also why there is one and the way to texts only. */
-@Composable
-private fun SwitchedNote(nav: NavController, r: FallbackReason) {
-    Note(stringResource(switchedText(r)), KIcons.Sms)
-    if (r != FallbackReason.LIMIT_REACHED) return
-    val g = LocalContext.current.graph
-    val s by g.settings.flow.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    Text(stringResource(R.string.limit_why), style = K.t.small, color = K.c.navy)
-    if (s.plan == Plan.LIVE_UNTIL_LIMIT) Pill(stringResource(R.string.texts_only_button), KIcons.Sms, {
-        scope.launch { g.settings.update { it.copy(plan = Plan.TEXTS_ONLY) } }
-    }, bg = K.c.white)
-    Pill(stringResource(R.string.support_title), KIcons.Heart, { nav.navigate("support") }, bg = K.c.white)
-}
-
-private fun switchedText(r: FallbackReason) = when (r) {
-    FallbackReason.LIMIT_REACHED -> R.string.switched_limit
-    FallbackReason.TOO_SOON -> R.string.switched_too_soon
-    FallbackReason.NO_LIVE_ANSWER -> R.string.switched_no_answer
-    FallbackReason.LIVE_WENT_QUIET -> R.string.switched_quiet
-    FallbackReason.THEY_MOVED_TO_TEXTS -> R.string.switched_they_texts
-    FallbackReason.LIVE_ERROR -> R.string.switched_error
-}
-
-/** 2.3 (live) Her place on a live map, for 30 minutes. */
+/** 2.3 (follow) Where they are now, every minute for 30 minutes. No map here: Google Maps opens with one tap. */
 @Composable
 private fun LiveScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskViewModel) {
     val ctx = LocalContext.current
@@ -321,31 +244,24 @@ private fun LiveScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVie
     LaunchedEffect(Unit) { while (true) { delay(1000); nowT = Instant.now() } }
     val minsLeft = u.liveEndsAt?.let { Duration.between(nowT, it).toMinutes().coerceAtLeast(0) } ?: 0
     val ago = Duration.between(fix.time, nowT).seconds.coerceAtLeast(0)
-    val cam = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(GLL(fix.at), 15f) }
-    LaunchedEffect(fix.at) { cam.animate(CameraUpdateFactory.newLatLng(GLL(fix.at)), 600) }
-    val marker = remember { MarkerState(GLL(fix.at)) }
-    SideEffect { marker.position = GLL(fix.at) }
-    Box(Modifier.fillMaxSize().background(K.c.white)) {
-        GoogleMap(Modifier.fillMaxSize(), cameraPositionState = cam, uiSettings = MapUiSettings(zoomControlsEnabled = false)) {
-            Circle(center = GLL(fix.at), radius = fix.accuracyM.toDouble(), fillColor = K.c.blue.copy(alpha = 0.15f), strokeColor = K.c.blue.copy(alpha = 0.4f))
-            MarkerComposable(fix.at, u.person.name, state = marker) { PinBubble(u.person.name) }
+    val me = u.me
+    Column(Modifier.fillMaxSize().background(K.c.white).verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(340.dp)) {
+            Radar(u.person.name, me?.let { Geo.bearingDeg(it, fix.at) }, me?.let { Geo.distanceM(it, fix.at) }, Modifier.fillMaxSize())
+            Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill(stringResource(R.string.back), KIcons.Back, { nav.popBackStack() }, bg = K.c.white)
+                Box(Modifier.weight(1f))
+                Pill(stringResource(R.string.live_left, minsLeft), null, {}, bg = K.c.navy, fg = K.c.white)
+            }
         }
-        Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill(stringResource(R.string.back), KIcons.Back, { nav.popBackStack() }, bg = K.c.white)
-            Box(Modifier.weight(1f))
-            Pill(stringResource(R.string.live_left, minsLeft), null, {}, bg = K.c.navy, fg = K.c.white)
-        }
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(K.c.white).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(u.placeName ?: stringResource(R.string.on_the_map), style = K.t.h1, color = K.c.navy)
-            Text(stringResource(R.string.updated_ago, ago), style = K.t.small, color = K.c.muted)
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(u.placeName ?: me?.let { Geo.relative(it, fix.at) } ?: stringResource(R.string.place_on_map), style = K.t.h1, color = K.c.navy)
+            Text(if (ago < 60) stringResource(R.string.updated_now) else stringResource(R.string.updated_ago, ago / 60), style = K.t.small, color = K.c.muted)
             Row {
-                u.me?.let { Fact(KIcons.Pin, Geo.distanceText(Geo.distanceM(it, fix.at)), stringResource(R.string.from_you), Modifier.weight(1f)) }
+                me?.let { Fact(KIcons.Pin, Geo.distanceText(Geo.distanceM(it, fix.at)), stringResource(R.string.from_you), Modifier.weight(1f)) }
                 fix.batteryPct?.let { Fact(KIcons.Battery, "$it%", stringResource(R.string.her_battery), Modifier.weight(1f)) }
             }
+            BigButton(stringResource(R.string.open_google_maps), KIcons.Pin, { openMap(ctx, fix.at, u.person.name) })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigButton(stringResource(R.string.directions), KIcons.Directions, { openDirections(ctx, fix.at) }, Modifier.weight(1f), height = 64.dp)
                 BigButton(stringResource(R.string.call), KIcons.Call, { MumActions.call(ctx, u.person.phone) }, Modifier.weight(0.7f),
@@ -356,9 +272,16 @@ private fun LiveScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVie
     }
 }
 
+/** Opens their position in Google Maps (or any map app). */
+fun openMap(ctx: android.content.Context, at: LatLng, name: String) {
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${at.lat},${at.lng}?q=${at.lat},${at.lng}(${Uri.encode(name)})"))) }
+        .onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=${at.lat},${at.lng}"))) } }
+}
+
+/** Turn-by-turn in Google Maps; the web link if it isn't installed. */
 fun openDirections(ctx: android.content.Context, at: LatLng) {
-    val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}"))
-    runCatching { ctx.startActivity(i) }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${at.lat},${at.lng}"))) }
+        .onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}"))) } }
 }
 
 /** 2.3 / 2.4 Her reply by text: compass worked out on this phone, and a link that opens any map. */
@@ -390,7 +313,6 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
             val rel = me?.let { Geo.relative(it, fix.at) }
             Text(listOfNotNull(rel, u.reply?.timeText?.let { stringResource(R.string.texted_at, it) }).joinToString(" · "),
                 style = K.t.small, color = K.c.muted)
-            u.switched?.let { SwitchedNote(nav, it) }
             Row {
                 val seenAt = u.reply?.timeText
                 if (old && seenAt != null) Fact(KIcons.Clock, seenAt, stringResource(R.string.last_seen), Modifier.weight(1f))
@@ -401,11 +323,10 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
                 Text(stringResource(R.string.the_text_she_sent), style = K.t.small, color = K.c.muted)
                 Text(u.reply.raw, style = K.t.small, color = K.c.navy)
             }
-            BigButton(stringResource(R.string.open_google_maps), KIcons.Directions, {
-                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${fix.at.lat},${fix.at.lng}?q=${fix.at.lat},${fix.at.lng}(${Uri.encode(u.person.name)})"))) }
-            })
+            BigButton(stringResource(R.string.open_google_maps), KIcons.Pin, { openMap(ctx, fix.at, u.person.name) })
+            BigButton(stringResource(R.string.directions), KIcons.Directions, { openDirections(ctx, fix.at) }, bg = K.c.white, fg = K.c.navy, height = 60.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person) }, Modifier.weight(1f), bg = K.c.yellow, fg = K.c.navy, height = 60.dp)
+                BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person, u.follow) }, Modifier.weight(1f), bg = K.c.yellow, fg = K.c.navy, height = 60.dp)
                 BigButton(stringResource(R.string.call), KIcons.Call, { MumActions.call(ctx, u.person.phone) }, Modifier.weight(1f), bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
             }
         }
@@ -429,7 +350,7 @@ private fun NoReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: Ask
             Fact(KIcons.Sms, stringResource(R.string.no_balance), stringResource(R.string.no_balance_sub))
         }
         BigButton(stringResource(R.string.call_x, u.person.name), KIcons.Call, { MumActions.call(ctx, u.person.phone) })
-        BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person) }, bg = K.c.white, fg = K.c.navy)
+        BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person, u.follow) }, bg = K.c.white, fg = K.c.navy)
     }
 }
 
@@ -448,7 +369,7 @@ private fun NoPlaceScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: Ask
             }
         }
         BigButton(stringResource(R.string.call_x, u.person.name), KIcons.Call, { MumActions.call(ctx, u.person.phone) })
-        BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person) }, bg = K.c.white, fg = K.c.navy)
+        BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person, u.follow) }, bg = K.c.white, fg = K.c.navy)
     }
 }
 

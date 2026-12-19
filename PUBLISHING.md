@@ -14,23 +14,21 @@ None of these may go in git. `.gitignore` already excludes every one of them. Ch
 |---|---|---|---|
 | Upload keystore `khairiyat-upload.jks` | outside the project folder, e.g. `../khairiyat-upload.jks` | Someone could sign updates as you (Play App Signing limits the damage, and you can ask Google to reset the upload key) | Password manager plus an offline copy (USB drive) |
 | Keystore and key passwords | `keystore.properties` (copy `keystore.properties.example`) | As above | Password manager |
-| Google Maps API key | `local.properties` → `MAPS_API_KEY=` (copy `local.properties.example`) | Others could use up your quota. It ends up inside the app anyway, so **restricting it** (step 3) is what protects it | Can be regenerated |
-| `google-services.json` | `app/google-services.json` | Low (not a password). Kept out so the repo isn't tied to your project | Download again from Firebase |
 | Play Console service account JSON (only for automated uploads) | `play-service-account.json` | Someone could publish releases | Password manager |
 
-For a build server, set environment variables instead of files: `MAPS_API_KEY`, `KHAIRIYAT_STORE_FILE`, `KHAIRIYAT_STORE_PASSWORD`, `KHAIRIYAT_KEY_ALIAS`, `KHAIRIYAT_KEY_PASSWORD`. `app/build.gradle.kts` reads either.
+For a build server, set environment variables instead of files: `KHAIRIYAT_STORE_FILE`, `KHAIRIYAT_STORE_PASSWORD`, `KHAIRIYAT_KEY_ALIAS`, `KHAIRIYAT_KEY_PASSWORD`. `app/build.gradle.kts` reads either.
 
 > If a secret is ever committed by mistake, deleting the file isn't enough: it stays in git history. Regenerate the key and tell me, and I'll clean the history.
 
 ---
 
-## 1. Accounts (about a day, mostly waiting)
+## 1. Account (about a day, mostly waiting)
 
 1. **Google Play Console** developer account at play.google.com/console. One-time $25 fee, plus identity verification.
    - *Personal* account: before going public, you must run a **closed test with at least 12 testers for 14 days in a row**. Line up family and friends now.
    - *Organisation* account: needs a D-U-N-S number, but skips the 12-tester rule.
-2. **Firebase** (console.firebase.google.com): sign in with the same Google account.
-3. **Google Cloud billing account** (console.cloud.google.com/billing). Google Maps needs one, even though normal use stays free.
+
+The app has no server, no Firebase and no Google Maps key, so there is nothing else to sign up for. The old Firebase project (khairiyat-e5722) is no longer used. You can delete it in the Firebase console (Project settings → Delete project), or leave it: it costs nothing.
 
 ---
 
@@ -44,52 +42,27 @@ cp keystore.properties.example keystore.properties   # then fill in the two pass
 
 Back up the `.jks` file and both passwords **now** (see the table above). In Play Console, keep **Play App Signing** on (it's the default). Google then holds the real app-signing key, and yours is only the "upload key".
 
-Get the fingerprints. You'll need them in steps 3 and 4:
-```
-keytool -list -v -keystore ../khairiyat-upload.jks -alias khairiyat-upload   # SHA-1 and SHA-256
-```
-After your first upload, Play Console → Test and release → App integrity also shows the **app signing key** SHA-1 and SHA-256. You need those too.
 
 ---
 
-## 3. Two Google projects, on purpose (30 minutes)
+## 3. Host the privacy pages (15 minutes, free)
 
-**Keep Firebase and Maps in separate projects.** Linking a billing account to the Firebase project moves it to the pay-as-you-go Blaze plan. Then, at the free limit, Firestore starts charging instead of refusing. The app would never get the "limit reached" signal it uses to switch to texts, and you'd get a bill.
+Play needs a public privacy policy URL. The pages are ready in `site/` (`index.html`, `privacy.html`, `delete.html`), already filled in with Aethyvia, help@aethyvia.com and 19 December 2026.
 
-### 3a. Firebase project, no billing (Spark plan)
-1. Add project "Khairiyat". Turn Google Analytics **off** (the privacy policy says there are no analytics).
-2. Add an Android app with package `com.aethyvia.khairiyat`. Add the SHA-1 and SHA-256 of your upload key, your debug key and the Play app-signing key.
-3. Download `google-services.json` and put it in `app/`.
-4. **Build → Authentication → Sign-in method:** turn on **Anonymous**.
-5. **Build → Firestore Database:** create it in production mode. Pick a nearby region (e.g. `asia-south1`); this can't be changed later.
-6. **No TTL policies:** they need billing, which would move the project off the free plan. The phones delete old link codes and sessions themselves (`FirebaseLive.cleanUp`). In Authentication, leave **automatic clean-up of anonymous accounts off**: a phone's family membership is tied to its anonymous account.
-7. **App Check:** register the Android app with **Play Integrity** (it asks for the app-signing SHA-256). Run the app for a few days, check that verified requests show up, then press **Enforce** for Cloud Firestore.
-   - For debug builds, copy the debug token from Logcat ("DebugAppCheckProvider") into App Check → Manage debug tokens.
-8. Install the Firebase command-line tool on your computer (`npm install -g firebase-tools`), then in the project folder:
-   ```
-   firebase login
-   firebase use --add            # pick the Khairiyat project
-   firebase deploy --only firestore:rules,hosting
-   ```
-   This uploads `firestore.rules` and publishes the privacy pages at `https://<project-id>.web.app/privacy` and `/delete`. Free on Spark.
+Easiest free host: **GitHub Pages** from a small *public* repository (the app's own repository stays private).
+1. On github.com, create a public repository, e.g. `khairiyat-site`.
+2. Upload the three files from `site/` to it (Add file → Upload files).
+3. Settings → Pages → Source: "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
+4. After a minute the pages are at `https://<your-github-name>.github.io/khairiyat-site/privacy.html` and `/delete.html`.
+5. Put the privacy URL in Play Console (App content → Privacy policy) and in `store/listing.md`.
 
-### 3b. Maps project, with billing
-1. In console.cloud.google.com, create a project "Khairiyat Maps" and link your billing account.
-2. **APIs & Services → Library:** turn on **Maps SDK for Android** and **Geocoding API**.
-3. **Credentials → Create API key**, then:
-   - Application restriction: **Android apps**. Add package `com.aethyvia.khairiyat` with each SHA-1 (upload, Play app-signing, debug).
-   - API restriction: only the two APIs above.
-4. **Quotas** (APIs & Services → Geocoding API → Quotas): cap requests per day at **330**. That stays inside the 10,000 free a month even if something goes wrong. The app already stops by itself before the limit.
-5. **Billing → Budgets & alerts:** set a budget of $1 with email alerts.
-6. Put the key in `local.properties`: `MAPS_API_KEY=...`
+Any other free static host works too (or a page on aethyvia.com, if you have a website).
 
 ---
 
-## 4. Fill in the blanks (15 minutes)
+## 4. Message package
 
-- `site/privacy.html` and `site/delete.html`: replace `[DATE]`, `[YOUR NAME OR COMPANY]` and `[CONTACT EMAIL]`, then run `firebase deploy --only hosting` again.
-- `store/listing.md`: replace `[CONTACT EMAIL]` and `[YOUR-PROJECT]`.
-- Use a contact address you don't mind being public, because Play shows it on the store page.
+Everything goes by SMS from the users' own SIMs, so they need a message package (the app and the store listing say so). A follow sends about one short text a minute from the followed phone, for up to 30 minutes.
 
 ---
 
@@ -113,14 +86,15 @@ Install a debug build with `./gradlew installDebug`, or in Android Studio press 
 - [ ] Setup on both phones: Mum shares, you find. Permissions, the battery step, the self-test.
 - [ ] Ask by text with mobile data **off** on both phones. The reply arrives and the map link opens.
 - [ ] Same with Mum's phone **locked in a pocket for 30+ minutes**, and again after a restart.
-- [ ] Live map: link the phones, ask, the map moves, it stops after 30 minutes, and Stop works.
-- [ ] Street names show up in replies ("At Liberty Market"). If you only ever see a compass direction ("1.2 km north-east"), Google is refusing the key for Geocoding. Tell me, and I'll switch street names to the Android Geocoder or a separate key.
-- [ ] Turn Wi-Fi/data off part-way through a live session. It switches to texts.
+- [ ] **Follow (most important to check on real SIMs):** tap "Follow … for 30 min". Mum's phone shows "… can see you live". Walk or drive: the distance and "Updated … ago" change about once a minute, and **nothing new shows in either Messages app** (silent texts).
+  - If updates only start after about 3 minutes and then arrive as normal texts, your network drops silent texts. That still works, but it fills Messages. Try with SIMs from different networks (Jazz, Zong, Telenor, Ufone) and tell me which ones drop them.
+- [ ] Stop following: Mum's "can see you live" notification goes away and updates stop.
+- [ ] Open in Google Maps and Directions open the Google Maps app at Mum's place.
+- [ ] Street names show up in replies ("At Liberty Market") when Mum's phone has some internet. Without internet the reply still comes, just without a name.
 - [ ] Pause: the asker gets "Not sharing right now". Help still works while paused.
 - [ ] "Come and get me": countdown, texts sent, the call starts, the other phone shows the full-screen alarm, "I'm coming" goes back.
 - [ ] "I've reached" from the widget and from a saved place (arrival alert).
 - [ ] Languages: phone A in English, phone B in Urdu. Each gets texts in its own language.
-- [ ] Settings → Unlink and delete live data. Check in the Firebase console that the member record is gone.
 - [ ] Wrong family code, and a number that isn't on the list: no reply is sent.
 - [ ] Accessibility: large text, Listen, hold-to-press.
 
@@ -177,7 +151,6 @@ Google's policy clearly allows **sending** SMS for physical safety and emergency
 1. **Appeal with more detail:** a clearer video, and evidence that your users lack mobile data.
 2. **Change the app so the asker needs no SMS permission.** I can make the asking phone open the normal messaging app with the request filled in. Then only Mum's phone needs SMS permission.
 3. **Publish outside Play:** a direct APK download from your website, or other app stores (e.g. Samsung Galaxy Store, Huawei AppGallery). The same code works with no changes.
-4. **Live-only Play version:** a separate Play build without SMS (the live map only), with the full SMS version distributed outside Play.
 
 Tell me which way you want to go and I'll make the code changes.
 
@@ -185,7 +158,6 @@ Tell me which way you want to go and I'll make the code changes.
 
 ## 10. After launch
 
-- **Firebase console → Usage:** if the free daily limit is hit often, the family texts more. That works, but it costs SMS.
 - **Play Console:** check Android vitals, reviews and policy emails weekly.
 - **Each release:** raise `versionCode`, run the tests, build, upload to internal testing, then promote it.
 - **Once a year:** Play raises the required target API level every August. Ask me to update `targetSdk` and the libraries before then.

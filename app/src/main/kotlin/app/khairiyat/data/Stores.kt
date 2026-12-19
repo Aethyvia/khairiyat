@@ -1,10 +1,8 @@
 package app.khairiyat.data
 
 import android.content.Context
-import app.khairiyat.core.mode.Plugin
-import app.khairiyat.core.mode.QuotaRecord
-import app.khairiyat.core.mode.QuotaStore
 import app.khairiyat.core.model.LatLng
+import app.khairiyat.core.sms.Follow
 import app.khairiyat.core.sms.SmsProtocol
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,31 +12,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.time.Instant
-
-/** The free-allowance counters, kept across restarts so a phone never forgets it hit the limit. */
-class PrefsQuotaStore(context: Context) : QuotaStore {
-    private val prefs = context.getSharedPreferences("quota", Context.MODE_PRIVATE)
-
-    override fun load(): Map<Plugin, QuotaRecord> = Plugin.entries.mapNotNull { p ->
-        val json = prefs.getString(p.name, null) ?: return@mapNotNull null
-        val o = JSONObject(json)
-        p to QuotaRecord(
-            periodKey = o.getString("period"),
-            usedHere = o.optLong("here"),
-            usedShared = o.optLong("shared"),
-            exhaustedUntil = o.optLong("until").takeIf { it > 0 }?.let(Instant::ofEpochMilli),
-        )
-    }.toMap()
-
-    override fun save(records: Map<Plugin, QuotaRecord>) {
-        val e = prefs.edit()
-        records.forEach { (p, r) ->
-            e.putString(p.name, JSONObject().put("period", r.periodKey).put("here", r.usedHere)
-                .put("shared", r.usedShared).put("until", r.exhaustedUntil?.toEpochMilli() ?: 0L).toString())
-        }
-        e.apply()
-    }
-}
 
 /** The latest thing heard from a person, shown on the home screen and widget. */
 data class LastHeard(
@@ -56,7 +29,7 @@ data class LastHeard(
 data class HelpCall(val personId: String, val reply: SmsProtocol.Reply, val receivedAt: Instant)
 
 /**
- * Texts and live positions coming in, for screens to show. Saved, so the home screen still shows
+ * Texts and follow updates coming in, for screens to show. Saved, so the home screen still shows
  * "At Nani's house, 6:40 pm" after the phone restarts.
  */
 class Inbox(context: Context) {
@@ -65,6 +38,10 @@ class Inbox(context: Context) {
     private val _replies = MutableSharedFlow<Pair<String, SmsProtocol.Reply>>(extraBufferCapacity = 16)
     /** Every Khairiyat text, tagged with the sender's number. Hot: [app.khairiyat.core.ask.TextChannel] reads it. */
     val replies: SharedFlow<Pair<String, SmsProtocol.Reply>> = _replies.asSharedFlow()
+
+    private val _follow = MutableSharedFlow<Pair<String, Follow.Msg>>(extraBufferCapacity = 16)
+    /** Silent follow updates, tagged with the sender's number. */
+    val follow: SharedFlow<Pair<String, Follow.Msg>> = _follow.asSharedFlow()
 
     private val _last = MutableStateFlow(loadLast())
     val last: StateFlow<Map<String, LastHeard>> = _last.asStateFlow()
@@ -77,6 +54,8 @@ class Inbox(context: Context) {
     val coming: StateFlow<Map<String, Instant>> = _coming.asStateFlow()
 
     fun onText(fromNumber: String, reply: SmsProtocol.Reply) { _replies.tryEmit(fromNumber to reply) }
+
+    fun onFollow(fromNumber: String, msg: Follow.Msg) { _follow.tryEmit(fromNumber to msg) }
 
     fun record(h: LastHeard) {
         _last.value = _last.value + (h.personId to h)

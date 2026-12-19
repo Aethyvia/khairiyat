@@ -12,15 +12,12 @@ captures/
 .DS_Store
 
 # ---- Secrets: never commit these ----
-# Android SDK path and MAPS_API_KEY
+# Android SDK path
 local.properties
 # Release signing: keystore and its passwords
 keystore.properties
 *.jks
 *.keystore
-# Firebase project config (not a password, but it ties the app to your project)
-app/google-services.json
-google-services.json
 # Play Console service account (for automated uploads)
 play-service-account*.json
 *service-account*.json

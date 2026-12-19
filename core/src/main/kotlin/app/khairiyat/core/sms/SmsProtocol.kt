@@ -12,6 +12,9 @@ import java.util.Locale
  * and still works if the other phone does not have Khairiyat: the Google Maps link opens anywhere.
  *
  *   Request:  "Location 4821"  (or the word for "where" in any supported language, then the code)
+ *   Follow:   "Location 4821 live"  the same answer, then silent updates for 30 minutes (see [Follow])
+ *             "Location 4821 live sms"  the same, with updates as normal texts (silent ones don't get through)
+ *   Stop:     "Stop 4821"  ends following, when silent texts don't get through
  *   Reply:    "Khairiyat: At Nani's house. 9:03 pm. Battery 64%. maps.google.com/?q=31.52041,74.35172 (20m)"
  *
  * The words come from [Phrasebook]. A phone reads replies in every language, whatever its own setting,
@@ -23,8 +26,9 @@ object SmsProtocol {
 
     private val REQUEST: Regex = run {
         val words = Phrasebook.all.values.flatMap { it.whereWords }.distinct().joinToString("|") { Regex.escape(it) }
-        Regex("""^\s*($words)\s*[:,؟?]?\s*(\d{4})\s*[?.!؟]*\s*$""", RegexOption.IGNORE_CASE)
+        Regex("""^\s*($words)\s*[:,؟?]?\s*(\d{4})(\s+live(\s+sms)?)?\s*[?.!؟]*\s*$""", RegexOption.IGNORE_CASE)
     }
+    private val STOP = Regex("""^\s*stop\s+(\d{4})\s*$""", RegexOption.IGNORE_CASE)
     private val COORDS = Regex("""maps\.google\.com/\?q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\s*\((\d+)m\))?""")
     private val BATTERY = Regex("""(\d{1,3})\s*%""")
     private val TIME = Regex("""(\d{1,2}:\d{2}\s?(?:am|pm))""", RegexOption.IGNORE_CASE)
@@ -56,9 +60,21 @@ object SmsProtocol {
     /** The 4-digit family code, if [body] is a location request; null for anything else. */
     fun requestCode(body: String): String? = REQUEST.matchEntire(body.trim())?.groupValues?.get(2)
 
+    /** A request that also asks to be followed for 30 minutes. */
+    fun requestFollows(body: String): Boolean = REQUEST.matchEntire(body.trim())?.groupValues?.get(3)?.isNotEmpty() == true
+
+    /** A follow request that wants updates as normal texts. */
+    fun requestPlain(body: String): Boolean = REQUEST.matchEntire(body.trim())?.groupValues?.get(4)?.isNotEmpty() == true
+
+    /** The family code, if [body] is "Stop 4821". */
+    fun stopCode(body: String): String? = STOP.matchEntire(body.trim())?.groupValues?.get(1)
+
+    fun stopText(code: String) = "Stop $code"
+
     /** The request, in the asker's own language, so the reply comes back in it too. */
-    fun requestText(code: String, lang: ReplyLanguage = ReplyLanguage.ENGLISH): String =
-        Phrasebook.of(lang).whereWords.first().replaceFirstChar { it.titlecase(Locale.ROOT) } + " " + code
+    fun requestText(code: String, lang: ReplyLanguage = ReplyLanguage.ENGLISH, follow: Boolean = false, plain: Boolean = false): String =
+        Phrasebook.of(lang).whereWords.first().replaceFirstChar { it.titlecase(Locale.ROOT) } + " " + code +
+            if (follow) (if (plain) " live sms" else " live") else ""
 
     /** Which language a request was written in: the reply is written in the same one. */
     fun requestLanguage(body: String): ReplyLanguage? {

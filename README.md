@@ -2,20 +2,19 @@
 
 Family safety by text, for Android (Kotlin, Jetpack Compose). Built from the "Khairiyat app design" artifact.
 
-One app covers both designs:
+Everything goes by SMS between the family's own phones. No server, no accounts, no internet needed, nothing to pay for or maintain. Users need a message package.
 
-- **Live until a limit.** A live map for 30 minutes, with street names. Runs on free plans: Firebase (about 20,000 updates a day), Google Maps on the phone (no charge) and Google place names (10,000 a month).
-- **Texts only.** Ask "Location 4821" by SMS, and Mum's phone texts back where she is. Works with no internet and no server.
+- **Ask once.** "Location 4821" (the family code) by SMS; Mum's phone texts back her place, time, battery and a map link. Only people on her list get an answer.
+- **Follow for 30 minutes** (driving to pick her up). The request ends in " live". After the first reply, Mum's phone sends her position about once a minute while she moves (every 5 minutes while still) as **silent data SMS** to the app's port 6747 (`core/.../sms/Follow.kt`). They never show in the Messages app.
+- **No map in the app.** The asker sees a compass, distance, "updated … ago" and battery, with buttons for Google Maps (`geo:` link) and Directions (`google.navigation:` link).
+- **Street names** come from Android's built-in `Geocoder` (free, no key), after saved places.
 
-## The switch to free mode
+## When silent texts don't get through
 
-When a free allowance runs out, the app moves to texts by itself, and moves back when the allowance resets. Nobody has to do anything.
+Some networks drop data SMS. Two checks, so following still works:
 
-- `core/.../mode/QuotaGuard.kt` counts use of each plugin (`Plugin.LIVE_SYNC`, `Plugin.PLACE_NAMES`). It stops at 95% of the free limit, using a count that every phone shares through `usage/{day}`. It also stops at once if Firebase or Google reports a quota error. It resets at midnight Pacific time (daily) or on the 1st of the month (monthly).
-- `core/.../mode/ModeController.kt` combines the plan, linking, internet and quota into one state: **LIVE** or **TEXTS**, with a reason. It wakes itself at the reset time.
-- `core/.../ask/AskCoordinator.kt` tries live first. It falls back to SMS in any of these cases: the limit is already reached, the limit is hit part-way through a session, there's no live answer within 40 seconds, the updates stop, Mum's phone moves to texts, or there's any error.
-- On Mum's side, `LiveResponder` texts the answer whenever the live upload fails.
-- When street names run out, replies use saved places and a compass direction ("1.2 km north-east"). The live map keeps working.
+- Mum's phone (`service/Following.kt`): if the first silent update isn't reported delivered within 90 seconds, the rest go as normal texts.
+- The follower (`core/.../ask/AskCoordinator.kt`): if no silent update arrives within 3 minutes of the reply, it asks again with " live sms" (normal-text updates). It remembers this per person (`Person.silentTexts`), so the next follow asks for normal texts straight away. "Stop following" sends a silent stop, or "Stop 4821" as a normal text.
 
 ## Languages
 
@@ -33,23 +32,12 @@ UI text lives in `tools/strings_core.py` (English, Urdu, Roman Urdu, complete) a
 ## Build
 
 ```
-# Texts-only build: no setup needed
-./gradlew :app:assembleDebug
-
-# Core logic tests (plain JVM, no Android SDK needed)
-./gradlew -PcoreOnly :core:test
+./gradlew :app:assembleDebug        # no keys or setup needed
+./gradlew -PcoreOnly :core:test     # core logic tests (plain JVM)
 ```
 
-For the live map:
-
-1. Create a Firebase project on the free Spark plan and turn on Firestore and Anonymous Auth. Put `google-services.json` in `app/`. The build sees the file and turns live mode on (`BuildConfig.HAS_FIREBASE`).
-2. Deploy `firestore.rules`.
-3. Add `MAPS_API_KEY=...` to `local.properties`. Create the key in a **separate** Google Cloud project that has billing (see PUBLISHING.md, step 3), restricted to this app, with the Maps SDK for Android and the Geocoding API enabled.
+Testing on two emulators: `python3 tools/emu_relay.py` passes texts and calls between them (emulators only reach each other by bare port number). Debug builds send silent texts straight to the bare port, because emulators don't relay them otherwise. In practice the emulator doesn't deliver data SMS between instances, so on emulators following runs on the normal-text fallback. Real SIMs are needed to check silent texts.
 
 ## Publishing
 
-Everything left to do, step by step, is in **[PUBLISHING.md](PUBLISHING.md)**: accounts, keys and secrets, the Firebase and Maps setup, phone testing, and Play Console. The store texts and the answers for Play's forms are in `store/`. The privacy policy pages are in `site/` and are hosted free with `firebase deploy --only hosting`.
-
-Notes:
-- QR pairing from the design isn't built. Phones link by typing a 6-number code.
-- The app compiles, a signed release bundle builds, and it passes lint and the core tests. It hasn't been run on a phone yet.
+Everything left to do, step by step, is in **[PUBLISHING.md](PUBLISHING.md)**. The store texts and the answers for Play's forms are in `store/`. The privacy policy pages are in `site/`, ready to host on any free static host.

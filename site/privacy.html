@@ -18,19 +18,17 @@
 <h2>What is sent by text message</h2>
 <p>When a person on your list asks, your phone texts them your location (a map link), the time, your battery level and, if known, a place name. If you press "Come and get me", "I've reached" or a low-battery alert is on, the same goes to the people you chose. These are ordinary SMS messages from your number to theirs: your mobile network carries them, and normal SMS charges apply. We never see them.</p>
 
-<h2>What reaches our server (live map only)</h2>
-<p>If you link phones to use the live map, Khairiyat uses Google Firebase (Cloud Firestore, Authentication, App Check) as our service provider:</p>
-<ul>
-<li><b>An anonymous account ID</b> for your phone. No email address or password.</li>
-<li><b>Your name and phone number</b>, as you typed them, so linked phones in your family can recognise each other. Only members of your family can read them.</li>
-<li><b>Your precise location, battery level and place name, during a live session only.</b> A session lasts up to 30 minutes, only after someone on your list asks, and you are shown a notification with a Stop button. The location is removed and the session record is deleted when the session ends. If a phone switches off during a session, the record is deleted within 2 days.</li>
-<li><b>A link code</b> (6 numbers, with your name and number), which stops working after 15 minutes. It is deleted when used, or by the phone that made it, usually within a day.</li>
-<li><b>A daily usage count</b> with no personal information, so the app can stay inside the free plan.</li>
-<li><b>App integrity checks</b> (Google Play Integrity, through Firebase App Check), so only the real app can use the server.</li>
-</ul>
+<h2>Following for 30 minutes</h2>
+<p>A person on your list can ask to follow you for 30 minutes, for example while driving to pick you up. Your phone shows a notification while this happens. It sends your position, time and battery level to that person about once a minute while you move, and every 5 minutes while you stay still. These go as short data text messages that the Messages app does not show; if their network does not deliver them, they go as ordinary texts instead. Normal SMS charges apply. Following stops after 30 minutes, when they press Stop, or when you pause sharing.</p>
+
+<h2>No server</h2>
+<p>Khairiyat has no server and no accounts. Nothing you do in the app is sent to us.</p>
 
 <h2>Street names</h2>
-<p>To turn a position into a street or area name, the app sends the coordinates (no name or number) to the Google Maps Geocoding API. The map itself is shown with Google Maps. Google's privacy policy applies: <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
+<p>To turn a position into a street or area name, the app uses Android's built-in place lookup on your phone. To answer, your phone's location services may send the coordinates (no name or number) to Google. Google's privacy policy applies: <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>. Saved places are matched on your phone and are never sent.</p>
+
+<h2>Gifts</h2>
+<p>If you choose to give a gift to support the app, Google Play handles the payment. We receive only what Google Play reports for a purchase, never your card details.</p>
 
 <h2>What we do not do</h2>
 <ul>
@@ -39,14 +37,10 @@
 <li>No analytics.</li>
 </ul>
 
-<h2>Security</h2>
-<p>Everything sent to our server is encrypted in transit. Server rules let only your linked family read your family's data.</p>
-
 <h2>Your choices and deleting data</h2>
 <ul>
 <li>Pause sharing, or remove someone from your list, at any time.</li>
-<li>Delete your server data in the app: Settings → Live map status → <b>Unlink and delete live data</b>. Or see <a href="/delete">how to delete your data</a> without the app.</li>
-<li>Uninstalling the app deletes everything stored on your phone.</li>
+<li>Uninstalling the app deletes everything it stored on your phone. Texts already sent stay in the other person's phone, like any text. See <a href="/delete">deleting your data</a>.</li>
 </ul>
 
 <h2>Children</h2>

@@ -1,8 +1,0 @@
-{
-  "firestore": { "rules": "firestore.rules" },
-  "hosting": {
-    "public": "site",
-    "ignore": ["firebase.json", "**/.*"],
-    "cleanUrls": true
-  }
-}

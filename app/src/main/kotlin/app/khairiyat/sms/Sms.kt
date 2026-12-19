@@ -8,12 +8,14 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Telephony
 import android.telephony.SmsManager
+import android.telephony.SmsMessage
 import android.telephony.SubscriptionManager
 import app.khairiyat.KhairiyatApp
 import app.khairiyat.core.ask.TextChannel
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.model.ReplyLanguage
 import app.khairiyat.core.model.Phones
+import app.khairiyat.core.sms.Follow
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.data.Inbox
 import app.khairiyat.service.SharingService
@@ -22,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -46,20 +50,32 @@ class SmsSender(private val context: Context, private val simId: () -> Int) {
         return if (chosen) base.createForSubscriptionId(id) else base
     }
 
+    private fun pi(action: String, tag: String) = PendingIntent.getBroadcast(
+        context, nextId.getAndIncrement(),
+        Intent(context, SmsStatusReceiver::class.java).setAction(action).putExtra("tag", tag),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
+    )
+
     fun send(to: String, body: String, tag: String? = null) {
         val sms = manager()
         val parts = sms.divideMessage(body)
         val t = tag ?: "msg:${nextId.get()}"
         _status.value = _status.value + (t to Delivery.SENDING)
-        fun pi(action: String) = PendingIntent.getBroadcast(
-            context, nextId.getAndIncrement(),
-            Intent(context, SmsStatusReceiver::class.java).setAction(action).putExtra("tag", t),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
-        )
+        fun pi(action: String) = pi(action, t)
         val sent = ArrayList(parts.map { pi(ACTION_SENT) })
         val delivered = ArrayList(parts.map { pi(ACTION_DELIVERED) })
         if (parts.size == 1) sms.sendTextMessage(to, null, body, sent[0], delivered[0])
         else sms.sendMultipartTextMessage(to, null, parts, sent, delivered)
+    }
+
+    /** A silent follow text to Khairiyat's port: never shown in Messages, never buzzes. */
+    fun sendFollow(to: String, msg: Follow.Msg, tag: String) {
+        _status.value = _status.value + (tag to Delivery.SENDING)
+        // Debug only: emulators pass messages to each other by bare port ("5556"), not by full number.
+        val dest = if (app.khairiyat.BuildConfig.DEBUG) EMULATOR.matchEntire(to)?.groupValues?.get(1) ?: to else to
+        runCatching {
+            manager().sendDataMessage(dest, null, Follow.PORT, Follow.encode(msg), pi(ACTION_SENT, tag), pi(ACTION_DELIVERED, tag))
+        }.onFailure { onStatus(tag, Delivery.FAILED) }
     }
 
     internal fun onStatus(tag: String, s: Delivery) {
@@ -69,6 +85,7 @@ class SmsSender(private val context: Context, private val simId: () -> Int) {
     }
 
     companion object {
+        private val EMULATOR = Regex("""\+1555521(55\d\d)""")
         const val ACTION_SENT = "app.khairiyat.SMS_SENT"
         const val ACTION_DELIVERED = "app.khairiyat.SMS_DELIVERED"
     }
@@ -101,9 +118,24 @@ class SmsReceiver : BroadcastReceiver() {
             if (from.isEmpty()) return@forEach
             val app = context.applicationContext as KhairiyatApp
             when {
-                SmsProtocol.requestCode(body) != null -> SharingService.handleTextRequest(context, from, body)
+                SmsProtocol.requestCode(body) != null || SmsProtocol.stopCode(body) != null -> SharingService.handleTextRequest(context, from, body)
                 else -> SmsProtocol.parse(body)?.let { app.graph.onKhairiyatText(from, it) }
             }
+        }
+    }
+}
+
+/** Silent follow texts (see [Follow]) to this app's port. */
+class FollowReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        @Suppress("DEPRECATION")
+        val pdus = intent.extras?.get("pdus") as? Array<*> ?: return
+        val format = intent.getStringExtra("format")
+        pdus.forEach { pdu ->
+            val m = SmsMessage.createFromPdu(pdu as ByteArray, format) ?: return@forEach
+            val from = m.originatingAddress ?: return@forEach
+            val msg = m.userData?.let(Follow::decode) ?: return@forEach
+            (context.applicationContext as KhairiyatApp).graph.onFollowText(from, msg)
         }
     }
 }
@@ -114,12 +146,24 @@ class AndroidTextChannel(
     private val inbox: Inbox,
     private val language: () -> ReplyLanguage,
 ) : TextChannel {
-    override suspend fun sendRequest(person: Person, code: String) {
-        sender.send(person.phone, SmsProtocol.requestText(code, language()), tag = "ask:${person.id}")
+    override suspend fun sendRequest(person: Person, code: String, follow: Boolean, plain: Boolean) {
+        sender.send(person.phone, SmsProtocol.requestText(code, language(), follow, plain), tag = "ask:${person.id}")
+    }
+
+    override suspend fun sendStop(person: Person, code: String, plain: Boolean) {
+        if (plain) return sender.send(person.phone, SmsProtocol.stopText(code), tag = "stoptext:${person.id}")
+        val tag = "stop:${person.id}:${System.currentTimeMillis()}"
+        sender.sendFollow(person.phone, Follow.Stop, tag)
+        // Not through in a minute: their network drops silent texts, so say it in a normal one.
+        val ok = withTimeoutOrNull(60_000) { sender.status.first { it[tag] == Delivery.DELIVERED || it[tag] == Delivery.FAILED }[tag] }
+        if (ok != Delivery.DELIVERED) sender.send(person.phone, SmsProtocol.stopText(code), tag = "stoptext:${person.id}")
     }
 
     override fun replies(person: Person): Flow<SmsProtocol.Reply> =
         inbox.replies.filter { (from, _) -> Phones.same(from, person.phone) }.map { it.second }
+
+    override fun follow(person: Person): Flow<Follow.Msg> =
+        inbox.follow.filter { (from, _) -> Phones.same(from, person.phone) }.map { it.second }
 }
 
 /** The SIMs in the phone, for "Send replies from". */

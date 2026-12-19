@@ -4,29 +4,21 @@ import app.khairiyat.billing.Support
 import android.app.Application
 import android.content.Context
 import app.khairiyat.core.ask.AskCoordinator
-import app.khairiyat.core.ask.LiveChannel
-import app.khairiyat.core.ask.LiveUpdate
-import app.khairiyat.core.mode.ModeController
-import app.khairiyat.core.mode.Plan
-import app.khairiyat.core.mode.QuotaGuard
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.model.Phones
-import app.khairiyat.core.respond.LiveResponder
 import app.khairiyat.core.respond.PlaceNaming
 import app.khairiyat.core.respond.ResponderSettings
 import app.khairiyat.core.respond.TextResponder
+import app.khairiyat.core.sms.Follow
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.data.HelpCall
 import app.khairiyat.data.Inbox
 import app.khairiyat.data.LastHeard
-import app.khairiyat.data.PrefsQuotaStore
 import app.khairiyat.data.SettingsRepository
-import app.khairiyat.live.FirebaseLive
-import app.khairiyat.live.GoogleStreetNames
-import app.khairiyat.live.LiveUnavailableException
 import app.khairiyat.location.AndroidLocationSource
-import app.khairiyat.location.Connectivity
+import app.khairiyat.location.AndroidPlaceNamer
 import app.khairiyat.notify.Notifications
+import app.khairiyat.service.Following
 import app.khairiyat.sms.AndroidTextChannel
 import app.khairiyat.sms.SmsSender
 import app.khairiyat.widget.Widgets
@@ -34,14 +26,6 @@ import app.khairiyat.work.DailyCheckWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -52,7 +36,6 @@ class KhairiyatApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        runCatching { AppCheckSetup.install(this) }
         graph = AppGraph(this)
         Notifications.createChannels(this)
         DailyCheckWorker.schedule(this)
@@ -69,68 +52,33 @@ class AppGraph(private val app: Application) {
 
     val settings = SettingsRepository(app, scope)
     val inbox = Inbox(app)
-    val connectivity = Connectivity(app)
     val location = AndroidLocationSource(app)
     val smsSender = SmsSender(app) { settings.flow.value.simId }
     /** Requests go out in this phone's own language, so the answer comes back in it. */
     val texts = AndroidTextChannel(smsSender, inbox) { settings.flow.value.replyLanguage }
 
-    val quota = QuotaGuard(PrefsQuotaStore(app), now)
-
-    // ---- The switch ------------------------------------------------------------------------
-
-    private val plan = settings.flow.map {
-        if (BuildConfig.HAS_FIREBASE) it.plan else Plan.TEXTS_ONLY
-    }.stateIn(scope, SharingStarted.Eagerly, Plan.TEXTS_ONLY)
-    private val linked = settings.flow.map { it.linked }.stateIn(scope, SharingStarted.Eagerly, false)
-
-    /** Live or texts, right now. Every screen and service reads this; nobody has to switch by hand. */
-    val mode = ModeController(quota, plan, linked, connectivity.online, scope, now)
-
-    /** Small timings that must survive a restart: the help time and the last live start. */
-    private val timings = app.getSharedPreferences("timings", android.content.Context.MODE_PRIVATE)
-
     val support by lazy { Support(app) }
 
-    val firebase: FirebaseLive? = if (BuildConfig.HAS_FIREBASE) FirebaseLive(quota, timings) else null
+    val naming = PlaceNaming(AndroidPlaceNamer(app))
 
-    private val liveChannel: LiveChannel = firebase?.channel { p -> p.familyId ?: settings.flow.value.familyId } ?: NoLive
-    val naming = PlaceNaming(mode, quota, GoogleStreetNames(app, BuildConfig.MAPS_API_KEY).takeIf { BuildConfig.MAPS_API_KEY.isNotBlank() })
-
-    val asker = AskCoordinator(mode, quota, liveChannel, texts, now)
-
-    /** When "Come and get me" was last sent from this phone. Kept across restarts. */
-    var helpAt: java.time.Instant?
-        get() = timings.getLong("helpAt", 0L).takeIf { it > 0 }?.let(java.time.Instant::ofEpochMilli)
-        set(v) { timings.edit().putLong("helpAt", v?.toEpochMilli() ?: 0L).apply() }
+    val asker = AskCoordinator(texts, now)
 
     suspend fun responderSettings(): ResponderSettings {
         val s = settings.current()
-        return ResponderSettings(s.myName, s.people, s.familyCode, s.places, s.pausedUntil, s.replyLanguage, zone, matchAsker = s.matchAsker, helpAt = helpAt)
+        return ResponderSettings(s.myName, s.people, s.familyCode, s.places, s.pausedUntil, s.replyLanguage, zone, matchAsker = s.matchAsker)
     }
 
     val textResponder = TextResponder(::responderSettings, location, naming, now)
 
-    val liveResponder: LiveResponder? = firebase?.let { fb ->
-        LiveResponder(
-            settings = ::responderSettings,
-            uplink = fb.uplink { settings.flow.value.familyId },
-            location = location, naming = naming, quota = quota, textResponder = textResponder,
-            sendText = { p, body -> smsSender.send(p.phone, body, tag = "reply:${p.id}") },
-            now = now,
-        )
-    }
-
-    init {
-        // Tell the people this phone shares with when it moves between live and texts.
-        // Only a change is shown, never a steady state.
-        mode.state.map { it.mode }.distinctUntilChanged().drop(1)
-            .onEach { Notifications.modeChanged(app, mode.state.value); Widgets.refresh(app) }
-            .launchIn(scope)
-        // Keep the shared allowance count fresh while live.
-        scope.launch {
-            if (mode.state.value.isLive) runCatching { firebase?.refreshSharedUsage() }
-            runCatching { firebase?.cleanUp(settings.current().families) }
+    /** A silent follow text arrived: a stop for this phone, or an update for the asking screen. */
+    fun onFollowText(from: String, msg: Follow.Msg) {
+        if (msg == Follow.Stop) settings.flow.value.people.firstOrNull { Phones.same(it.phone, from) }?.let(Following::stop)
+        else {
+            inbox.onFollow(from, msg)
+            // Silent texts from them get through: no need for normal ones next time.
+            if (msg is Follow.Update) scope.launch {
+                settings.update { s -> s.copy(people = s.people.map { if (Phones.same(it.phone, from) && it.silentTexts != true) it.copy(silentTexts = true) else it }) }
+            }
         }
     }
 
@@ -167,11 +115,4 @@ class AppGraph(private val app: Application) {
     }
 
     fun person(id: String): Person? = settings.flow.value.people.firstOrNull { it.id == id }
-}
-
-/** Stands in for Firebase when the app is built without google-services.json: always texts. */
-private object NoLive : LiveChannel {
-    override suspend fun requestLive(person: Person): String = throw LiveUnavailableException("Built without Firebase")
-    override fun updates(person: Person, sessionId: String): Flow<LiveUpdate> = throw LiveUnavailableException("Built without Firebase")
-    override suspend fun stopLive(person: Person, sessionId: String) = Unit
 }

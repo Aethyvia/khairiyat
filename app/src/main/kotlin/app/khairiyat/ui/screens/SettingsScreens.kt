@@ -31,12 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import app.khairiyat.BuildConfig
 import app.khairiyat.R
-import app.khairiyat.core.mode.Plan
-import app.khairiyat.core.mode.Plugin
-import app.khairiyat.core.mode.PluginStatus
-import app.khairiyat.core.mode.TextsReason
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.ReplyLanguage
 import app.khairiyat.core.sms.SmsProtocol
@@ -63,7 +58,6 @@ fun SettingsScreen(nav: NavController) {
     val ctx = LocalContext.current
     val g = ctx.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
-    val mode by g.mode.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.settings)
     val paused = s.pausedUntil?.takeIf { it.isAfter(Instant.now()) }
@@ -99,89 +93,9 @@ fun SettingsScreen(nav: NavController) {
             NavRow(stringResource(R.string.is_it_working), null, { nav.navigate("check") }, KIcons.Check)
         }
         NavRow(stringResource(R.string.reply_text_sim), s.replyLanguage.nativeName, { nav.navigate("reply_text") }, KIcons.Sms)
-        NavRow(stringResource(R.string.live_status), stringResource(statusWord(mode.isLive, mode.reason)), { nav.navigate("live_status") }, KIcons.Wifi)
         NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
     }
 }
-
-private fun statusWord(live: Boolean, reason: TextsReason?) = when {
-    live -> R.string.status_working
-    reason == TextsReason.LIMIT_REACHED -> R.string.status_paused
-    reason == TextsReason.CHOSEN -> R.string.status_off
-    reason == TextsReason.NOT_LINKED -> R.string.status_not_linked
-    else -> R.string.status_offline
-}
-
-/**
- * 4.3 Live map status (and the free allowance). Explains, in plain words, that the live map
- * uses a free plan everyone shares, pauses when it fills up, comes back by itself, and that
- * texts always work. Also where the family can choose texts only.
- */
-@Composable
-fun LiveStatusScreen(nav: NavController) {
-    val ctx = LocalContext.current
-    val g = ctx.graph
-    val s by g.settings.flow.collectAsStateWithLifecycle()
-    val mode by g.mode.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    val title = stringResource(R.string.live_status)
-    val word = stringResource(statusWord(mode.isLive, mode.reason))
-    KScreen {
-        TopBar({ nav.popBackStack() }, title)
-        Text(title, style = K.t.h1, color = K.c.navy)
-        Card(bg = if (mode.isLive) K.c.navy else K.c.white) {
-            Text(word, style = K.t.h2, color = if (mode.isLive) K.c.yellow else K.c.navy)
-            Text(
-                when {
-                    mode.isLive -> stringResource(R.string.live_on_for_family)
-                    mode.reason == TextsReason.LIMIT_REACHED -> stringResource(R.string.live_back_at)
-                    mode.reason == TextsReason.CHOSEN -> stringResource(R.string.live_chosen_off)
-                    mode.reason == TextsReason.NOT_LINKED -> stringResource(R.string.live_not_linked)
-                    else -> stringResource(R.string.live_offline)
-                },
-                style = K.t.body1, color = if (mode.isLive) K.c.white else K.c.navy,
-            )
-        }
-        Text(stringResource(R.string.allowance_explain), style = K.t.body1, color = K.c.navy)
-        Note(stringResource(R.string.texts_always_work), KIcons.Sms)
-        NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
-        if (s.plan == Plan.LIVE_UNTIL_LIMIT && BuildConfig.HAS_FIREBASE && !mode.placeNamesOn && mode.isLive) {
-            Note(stringResource(R.string.names_paused), KIcons.Pin, bg = K.c.white)
-        }
-        if (BuildConfig.HAS_FIREBASE) {
-            ToggleRow(stringResource(R.string.use_live_map), stringResource(R.string.use_live_map_sub), s.plan == Plan.LIVE_UNTIL_LIMIT, {
-                scope.launch { g.settings.update { it.copy(plan = if (it.plan == Plan.TEXTS_ONLY) Plan.LIVE_UNTIL_LIMIT else Plan.TEXTS_ONLY) } }
-            })
-            if (s.role.shares && s.plan == Plan.LIVE_UNTIL_LIMIT) NavRow(stringResource(R.string.link_phone), null, { nav.navigate("pair_edit") }, KIcons.Wifi)
-            if (s.linked) {
-                var confirm by remember { mutableStateOf(false) }
-                var failed by remember { mutableStateOf(false) }
-                NavRow(stringResource(R.string.unlink_delete), stringResource(R.string.unlink_delete_sub), { confirm = true }, KIcons.Close)
-                if (failed) Note(stringResource(R.string.unlink_failed), KIcons.Warning, bg = K.c.white)
-                if (confirm) AlertDialog(
-                    onDismissRequest = { confirm = false },
-                    title = { Text(stringResource(R.string.unlink_delete)) },
-                    text = { Text(stringResource(R.string.unlink_confirm)) },
-                    confirmButton = {
-                        TextButton({
-                            confirm = false
-                            scope.launch {
-                                failed = runCatching { g.firebase?.leaveFamilies(s.families) }.isFailure
-                                if (!failed) g.settings.update { st ->
-                                    st.copy(familyId = null, plan = Plan.TEXTS_ONLY, people = st.people.map { it.copy(liveMemberId = null, familyId = null) })
-                                }
-                            }
-                        }) { Text(stringResource(R.string.unlink_yes)) }
-                    },
-                    dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
-                )
-            }
-        } else {
-            Note(stringResource(R.string.built_texts_only), KIcons.Sms, bg = K.c.white)
-        }
-    }
-}
-
 
 /** 4.2 Accessibility. */
 @Composable
@@ -268,6 +182,7 @@ fun ReplyTextScreen(nav: NavController) {
                 else -> R.string.needs_two
             }), s.replyLanguage == l, { scope.launch { g.settings.update { it.copy(replyLanguage = l) } } })
         }
+        Note(stringResource(R.string.texts_cost_note), KIcons.Sms, bg = K.c.white)
         Card {
             Text(stringResource(R.string.what_they_receive), style = K.t.small, color = K.c.muted)
             Text(sample, style = K.t.body1, color = K.c.navy)

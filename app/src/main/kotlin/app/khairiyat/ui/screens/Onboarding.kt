@@ -52,9 +52,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import app.khairiyat.BuildConfig
 import app.khairiyat.R
-import app.khairiyat.core.mode.Plan
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.model.ReplyLanguage
 import app.khairiyat.core.sms.SmsProtocol
@@ -104,12 +102,10 @@ fun LaunchScreen(nav: NavController) {
     }
 }
 
-private val liveOffered get() = BuildConfig.HAS_FIREBASE
-
 /** 1.2 Welcome. */
 @Composable
 fun WelcomeScreen(nav: NavController) {
-    val title = stringResource(if (liveOffered) R.string.welcome_title_live else R.string.welcome_title_texts)
+    val title = stringResource(R.string.welcome_title_texts)
     KScreen {
         Row(Modifier.fillMaxWidth()) { Spacer(Modifier.weight(1f)); ListenButton(title) }
         Logo()
@@ -117,9 +113,9 @@ fun WelcomeScreen(nav: NavController) {
         Text(title, style = K.t.hero, color = K.c.navy)
         Spacer(Modifier.heightIn(min = 8.dp))
         Card {
-            Bullet(KIcons.Wifi.takeIf { liveOffered } ?: KIcons.Sms, stringResource(if (liveOffered) R.string.feat_live else R.string.feat_no_internet))
+            Bullet(KIcons.Sms, stringResource(R.string.feat_no_internet))
             Bullet(KIcons.Heart, stringResource(R.string.feat_mum_knows))
-            Bullet(KIcons.Check, stringResource(if (liveOffered) R.string.feat_free_start else R.string.feat_free_forever))
+            Bullet(KIcons.Check, stringResource(R.string.feat_package))
         }
         BigButton(stringResource(R.string.start), KIcons.ArrowRight, { nav.navigate("language") })
         Text(stringResource(R.string.welcome_note), style = K.t.small, color = K.c.navy, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -190,7 +186,7 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
     KScreen(bottom = if (inSettings) null else ({ BigButton(stringResource(R.string.start), KIcons.ArrowRight, { nav.navigate("role") }) })) {
         TopBar(if (inSettings) ({ nav.popBackStack() }) else null, title, leading = if (inSettings) null else ({ Logo() }))
         Text(title, style = if (inSettings) K.t.h1 else K.t.hero, color = K.c.navy)
-        if (!inSettings) Text(stringResource(if (liveOffered) R.string.lang_sub_live else R.string.lang_sub_texts), style = K.t.body1, color = K.c.navy)
+        if (!inSettings) Text(stringResource(R.string.lang_sub_texts), style = K.t.body1, color = K.c.navy)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(KIcons.Globe, null, tint = K.c.navy, modifier = Modifier.size(28.dp))
             Text(stringResource(R.string.choose_language), style = K.t.title, color = K.c.navy)
@@ -351,45 +347,8 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
             Text(stringResource(R.string.code_note, s.familyCode), style = K.t.small, color = K.c.white)
         }
         if (!inSettings) BigButton(stringResource(R.string.next), KIcons.ArrowRight, {
-            nav.navigate(if (liveOffered && s.plan == Plan.LIVE_UNTIL_LIMIT) "pair" else "perms")
-        })
-    }
-}
-
-/** 1.5 (live) Link phones. Needs the internet once; texts work without it. */
-@Composable
-fun PairScreen(nav: NavController, inSettings: Boolean = false) {
-    val g = LocalContext.current.graph
-    val s by g.settings.flow.collectAsStateWithLifecycle()
-    val online by g.connectivity.online.collectAsStateWithLifecycle()
-    var code by remember { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(online) {
-        if (!online || code != null) return@LaunchedEffect
-        val fb = g.firebase ?: return@LaunchedEffect
-        // Mum's own number isn't needed: her list matches linked phones by their numbers.
-        runCatching { fb.createPairCode(s.familyId, s.myName.ifBlank { "Mum" }, "") }
-            .onSuccess { (c, fid) -> code = c; g.settings.update { it.copy(familyId = fid) } }
-            .onFailure { failed = true; android.util.Log.w("Khairiyat", "Could not make a link code", it) }
-    }
-    val title = stringResource(R.string.pair_title)
-    KScreen {
-        TopBar({ nav.popBackStack() }, title)
-        Text(title, style = K.t.h1, color = K.c.navy)
-        Text(stringResource(R.string.pair_sub), style = K.t.body1, color = K.c.navy)
-        Card {
-            Text(stringResource(R.string.type_this_code), style = K.t.small, color = K.c.muted)
-            Text(
-                code?.let { it.take(3) + " " + it.drop(3) } ?: if (!online || failed) "—" else "…",
-                style = K.t.hero.copy(fontSize = 52.sp), color = K.c.navy,
-            )
-        }
-        Note(stringResource(if (!online || failed) R.string.pair_offline else R.string.pair_note), if (!online) KIcons.Sms else KIcons.Wifi)
-        BigButton(stringResource(R.string.next), KIcons.ArrowRight, { if (inSettings) nav.popBackStack() else nav.navigate("perms") })
-        if (!inSettings) Pill(stringResource(R.string.texts_only_skip), KIcons.Sms, {
-            g.scope.launch { g.settings.update { it.copy(plan = Plan.TEXTS_ONLY) } }
             nav.navigate("perms")
-        }, bg = K.c.white)
+        })
     }
 }
 
