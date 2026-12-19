@@ -21,13 +21,13 @@ import java.time.Instant
 /** Texts to and from the person being asked. */
 interface TextChannel {
     /**
-     * Sends "Location 4821" worded in this phone's own language, so the answer comes back in it.
-     * [follow] adds " live"; [plain] asks for the updates as normal texts.
+     * Sends "Khairiyat: Location?" worded in this phone's own language, so the answer comes back in it.
+     * [follow] adds " Live 30 min"; [plain] asks for the updates as normal texts.
      */
-    suspend fun sendRequest(person: Person, code: String, follow: Boolean, plain: Boolean = false)
+    suspend fun sendRequest(person: Person, follow: Boolean, plain: Boolean = false)
 
-    /** Ends following early: a silent text, or "Stop 4821" when silent texts don't get through ([plain]). */
-    suspend fun sendStop(person: Person, code: String, plain: Boolean)
+    /** Ends following early: a silent text, or "Khairiyat: Stop" when silent texts don't get through ([plain]). */
+    suspend fun sendStop(person: Person, plain: Boolean)
 
     /** Every Khairiyat text that arrives from [person]'s number. A hot stream. */
     fun replies(person: Person): Flow<SmsProtocol.Reply>
@@ -69,14 +69,14 @@ class AskCoordinator(
     private val now: () -> Instant,
     private val timings: AskTimings = AskTimings(),
 ) {
-    fun ask(person: Person, familyCode: String, follow: Boolean = false): Flow<AskEvent> = channelFlow {
+    fun ask(person: Person, follow: Boolean = false): Flow<AskEvent> = channelFlow {
         var plain = person.silentTexts == false
         send(AskEvent.Asking(now(), follow))
         // Listen before sending, so a quick reply is not missed.
         val reply = async(start = CoroutineStart.UNDISPATCHED) {
             withTimeoutOrNull(timings.textReply.toMillis()) { texts.replies(person).first { it.kind in ANSWERS } }
         }
-        texts.sendRequest(person, familyCode, follow, plain)
+        texts.sendRequest(person, follow, plain)
         val r = reply.await()
         when {
             r == null -> { send(AskEvent.NoReply); return@channelFlow }
@@ -109,7 +109,7 @@ class AskCoordinator(
                     // Nothing silent got through: ask again, for normal texts this time.
                     plain = true
                     send(AskEvent.SilentFailed)
-                    texts.sendRequest(person, familyCode, follow = true, plain = true)
+                    texts.sendRequest(person, follow = true, plain = true)
                     endsAt = now().plus(timings.follow)
                     continue
                 }
@@ -129,7 +129,7 @@ class AskCoordinator(
         } finally {
             updates.cancel()
             // Left before the end: tell their phone to stop spending texts.
-            if (!ended) withContext(NonCancellable) { runCatching { texts.sendStop(person, familyCode, plain) } }
+            if (!ended) withContext(NonCancellable) { runCatching { texts.sendStop(person, plain) } }
         }
     }
 

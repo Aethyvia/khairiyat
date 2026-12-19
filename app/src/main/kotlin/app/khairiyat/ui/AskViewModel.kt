@@ -59,7 +59,7 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
                     delay(30_000)
                 }
             }
-            g.asker.ask(g.person(person.id) ?: person, familyCodeFor(person), follow).collect { e -> _ui.value = _ui.value?.let { reduce(it, e) } }
+            g.asker.ask(g.person(person.id) ?: person, follow).collect { e -> _ui.value = _ui.value?.let { reduce(it, e) } }
         }
     }
 
@@ -68,8 +68,6 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         _ui.value = _ui.value?.copy(phase = Phase.LIVE_ENDED)
     }
-
-    private fun familyCodeFor(p: Person) = p.code ?: g.settings.flow.value.familyCode
 
     /** Silent updates carry no street name: this phone looks it up, free, when they have moved. */
     private fun nameIfMoved(at: LatLng) {

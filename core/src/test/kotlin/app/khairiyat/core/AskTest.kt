@@ -37,7 +37,7 @@ import java.time.ZoneId
 class AskTest {
     private val start = Instant.parse("2026-12-18T16:00:00Z")
     private val mumPos = LatLng(31.52041, 74.35172)
-    private val mum = Person("mum", "Mum", "+923001112222", findable = true, code = "4821")
+    private val mum = Person("mum", "Mum", "+923001112222", findable = true)
     private val noor = Person("noor", "Noor", "+923003334444")
 
     private fun TestScope.clock(): () -> Instant = { start.plusMillis(testScheduler.currentTime) }
@@ -52,8 +52,8 @@ class AskTest {
         val sent = mutableListOf<String>()
         val inbox = MutableSharedFlow<String>(extraBufferCapacity = 64)
         val silent = MutableSharedFlow<Follow.Msg>(extraBufferCapacity = 64)
-        override suspend fun sendRequest(person: Person, code: String, follow: Boolean, plain: Boolean) {
-            sent += SmsProtocol.requestText(code, follow = follow, plain = plain)
+        override suspend fun sendRequest(person: Person, follow: Boolean, plain: Boolean) {
+            sent += SmsProtocol.requestText(follow = follow, plain = plain)
             if (plain) return
             scope.launch {
                 if (reply != null) { delay(20_000); inbox.emit(reply) }
@@ -61,7 +61,7 @@ class AskTest {
             }
             scope.launch { textUpdates.forEach { (at, t) -> delay(at); inbox.emit(t) } }
         }
-        override suspend fun sendStop(person: Person, code: String, plain: Boolean) { sent += SmsProtocol.stopText(code) + if (plain) "" else " (silent)" }
+        override suspend fun sendStop(person: Person, plain: Boolean) { sent += SmsProtocol.stopText() + if (plain) "" else " (silent)" }
         override fun replies(person: Person): Flow<SmsProtocol.Reply> = inbox.mapNotNull { SmsProtocol.parse(it) }
         override fun follow(person: Person): Flow<Follow.Msg> = silent
     }
@@ -71,8 +71,8 @@ class AskTest {
     @Test
     fun askOnceGetsTheReply() = runTest {
         val texts = FakeTexts(this)
-        val events = AskCoordinator(texts, clock()).ask(mum, "4821").toList()
-        assertEquals(listOf("Location 4821"), texts.sent)
+        val events = AskCoordinator(texts, clock()).ask(mum).toList()
+        assertEquals(listOf("Khairiyat: Location?"), texts.sent)
         assertTrue(events[0] is AskEvent.Asking)
         assertEquals("Nani's house", (events[1] as AskEvent.TextReply).reply.placeName)
         assertEquals(2, events.size)
@@ -80,7 +80,7 @@ class AskTest {
 
     @Test
     fun noReplyAtAll() = runTest {
-        val events = AskCoordinator(FakeTexts(this, reply = null), clock()).ask(mum, "4821").toList()
+        val events = AskCoordinator(FakeTexts(this, reply = null), clock()).ask(mum).toList()
         assertEquals(AskEvent.NoReply, events.last())
         assertEquals(5 * 60_000L, testScheduler.currentTime)
     }
@@ -88,7 +88,7 @@ class AskTest {
     @Test
     fun pausedSaysWhenBack() = runTest {
         val texts = FakeTexts(this, reply = SmsProtocol.paused(ReplyLanguage.ENGLISH, "10:03 pm"))
-        val events = AskCoordinator(texts, clock()).ask(mum, "4821", follow = true).toList()
+        val events = AskCoordinator(texts, clock()).ask(mum, follow = true).toList()
         assertEquals(AskEvent.Paused("10:03 pm"), events.last())
     }
 
@@ -96,8 +96,8 @@ class AskTest {
     @Test
     fun followShowsEachUpdateUntilTheEnd() = runTest {
         val texts = FakeTexts(this, updates = (1L..3).map { 60_000L to update(it) })
-        val events = AskCoordinator(texts, clock()).ask(mum, "4821", follow = true).toList()
-        assertEquals(listOf("Location 4821 live"), texts.sent)
+        val events = AskCoordinator(texts, clock()).ask(mum, follow = true).toList()
+        assertEquals(listOf("Khairiyat: Location? Live 30 min"), texts.sent)
         val live = events.filterIsInstance<AskEvent.Live>()
         assertEquals(4, live.size) // the reply's position, then 3 updates
         assertEquals(update(3).at, live.last().fix.at)
@@ -107,19 +107,19 @@ class AskTest {
     @Test
     fun leavingEarlyTellsTheirPhoneToStop() = runTest {
         val texts = FakeTexts(this, updates = (1L..20).map { 60_000L to update(it) })
-        AskCoordinator(texts, clock()).ask(mum, "4821", follow = true).take(4).toList()
-        assertEquals(listOf("Location 4821 live", "Stop 4821 (silent)"), texts.sent)
+        AskCoordinator(texts, clock()).ask(mum, follow = true).take(4).toList()
+        assertEquals(listOf("Khairiyat: Location? Live 30 min", "Khairiyat: Stop (silent)"), texts.sent)
     }
 
     /** "Stop following" cancels the screen's job: the stop must still go out. */
     @Test
     fun cancellingTellsTheirPhoneToStop() = runTest {
         val texts = FakeTexts(this, updates = (1L..20).map { 60_000L to update(it) })
-        val job = launch { AskCoordinator(texts, clock()).ask(mum, "4821", follow = true).collect {} }
+        val job = launch { AskCoordinator(texts, clock()).ask(mum, follow = true).collect {} }
         testScheduler.advanceTimeBy(150_000)
         job.cancel()
         testScheduler.runCurrent()
-        assertEquals(listOf("Location 4821 live", "Stop 4821 (silent)"), texts.sent)
+        assertEquals(listOf("Khairiyat: Location? Live 30 min", "Khairiyat: Stop (silent)"), texts.sent)
     }
 
     /** Their network drops silent texts, so updates come as normal texts: still shown as live. */
@@ -127,7 +127,7 @@ class AskTest {
     fun updatesByNormalTextStillCount() = runTest {
         val later = SmsProtocol.here(ReplyLanguage.ENGLISH, null, "9:05 pm", 63, LatLng(31.53, 74.36), 15f)
         val texts = FakeTexts(this, textUpdates = listOf(140_000L to later))
-        val events = AskCoordinator(texts, clock()).ask(mum, "4821", follow = true).take(5).toList()
+        val events = AskCoordinator(texts, clock()).ask(mum, follow = true).take(5).toList()
         assertEquals(LatLng(31.53, 74.36), events.filterIsInstance<AskEvent.Live>().last().fix.at)
     }
 
@@ -135,19 +135,19 @@ class AskTest {
     @Test
     fun silentFailureAsksForNormalTexts() = runTest {
         val texts = FakeTexts(this)
-        val events = AskCoordinator(texts, clock()).ask(mum, "4821", follow = true).take(4).toList()
+        val events = AskCoordinator(texts, clock()).ask(mum, follow = true).take(4).toList()
         assertEquals(AskEvent.SilentFailed, events.last())
-        assertEquals(listOf("Location 4821 live", "Location 4821 live sms", "Stop 4821"), texts.sent) // stop: left early
+        assertEquals(listOf("Khairiyat: Location? Live 30 min", "Khairiyat: Location? Live 30 min by text", "Khairiyat: Stop"), texts.sent) // stop: left early
         // Next time it asks for normal texts straight away.
         val again = FakeTexts(this)
-        AskCoordinator(again, clock()).ask(mum.copy(silentTexts = false), "4821", follow = true).take(3).toList()
-        assertEquals("Location 4821 live sms", again.sent.first())
+        AskCoordinator(again, clock()).ask(mum.copy(silentTexts = false), follow = true).take(3).toList()
+        assertEquals("Khairiyat: Location? Live 30 min by text", again.sent.first())
     }
 
     @Test
     fun quietPhoneEndsFollowing() = runTest {
         val texts = FakeTexts(this, updates = listOf(60_000L to update(1)))
-        val events = AskCoordinator(texts, clock()).ask(mum, "4821", follow = true).toList()
+        val events = AskCoordinator(texts, clock()).ask(mum, follow = true).toList()
         assertEquals(AskEvent.LiveEnded, events.last())
         assertTrue("ended at ${testScheduler.currentTime}", testScheduler.currentTime < 20 * 60_000L)
     }
@@ -199,24 +199,25 @@ class AskTest {
     fun textResponderRules() = runTest {
         val now = clock()
         var paused: Instant? = null
-        val settings = { ResponderSettings("Mum", listOf(noor), "4821", emptyList(), paused, ReplyLanguage.ENGLISH, ZoneId.of("Asia/Karachi")) }
+        val settings = { ResponderSettings("Mum", listOf(noor), emptyList(), paused, ReplyLanguage.ENGLISH, ZoneId.of("Asia/Karachi")) }
         val loc = object : LocationSource {
             override suspend fun current(timeout: Duration) = Fix(mumPos, 15f, now(), 64)
             override suspend fun lastKnown() = null
         }
         val tr = TextResponder({ settings() }, loc, PlaceNaming(null), now)
-        assertEquals(TextDecision.Ignore, tr.onText("+923009999999", "Location 4821"))
-        assertEquals(TextDecision.Ignore, tr.onText(noor.phone, "Location 1111"))
-        val ok = tr.onText("03003334444", "kahan 4821") as TextDecision.Reply
-        assertEquals("Khairiyat: 9:00 pm. Battery 64%. maps.google.com/?q=31.52041,74.35172 (15m)", ok.body)
+        assertEquals(TextDecision.Ignore, tr.onText("+923009999999", "Khairiyat: Location?"))
+        // No code: anyone on the list can ask, in any way the request can be worded. Chat is ignored.
+        assertEquals(TextDecision.Ignore, tr.onText(noor.phone, "Where are you going?"))
+        assertTrue(tr.onText(noor.phone, "Location") is TextDecision.Reply)
+        val ok = tr.onText("03003334444", "kahan") as TextDecision.Reply
+        assertEquals("Khairiyat: 9:00 pm\nBattery 64%\nmaps.google.com/?q=31.52041,74.35172#15m", ok.body)
         assertTrue(!ok.follow)
-        assertTrue((tr.onText(noor.phone, "Location 4821 live") as TextDecision.Reply).follow)
-        assertEquals(TextDecision.Stop(noor), tr.onText(noor.phone, "Stop 4821"))
-        assertEquals(TextDecision.Ignore, tr.onText(noor.phone, "Stop 1111"))
-        paused = start.plusSeconds(3780)
-        val p = tr.onText(noor.phone, "Location 4821") as TextDecision.Reply
-        assertEquals("Khairiyat: Not sharing right now. Back at 10:03 pm.", p.body)
-        assertTrue((tr.onText(noor.phone, "Location 4821") as TextDecision.Reply).tooManyAsks)
+        assertTrue((tr.onText(noor.phone, "Khairiyat: Location? Live 30 min") as TextDecision.Reply).follow)
+        assertEquals(TextDecision.Stop(noor), tr.onText(noor.phone, "Khairiyat: Stop"))
+                paused = start.plusSeconds(3780)
+        val p = tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply
+        assertEquals("Khairiyat: Not sharing right now\nBack at 10:03 pm", p.body)
+        assertTrue((tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply).tooManyAsks)
     }
 
     /** Kids on English, Mum on Punjabi, Dadi on Urdu: everyone reads their own language. */
@@ -226,18 +227,18 @@ class AskTest {
         val dadi = Person("dadi", "Dadi", "+923005556666")
         var people = listOf(noor, dadi)
         var match = true
-        val settings = { ResponderSettings("Mum", people, "4821", emptyList(), null, ReplyLanguage.PUNJABI, ZoneId.of("Asia/Karachi"), matchAsker = match) }
+        val settings = { ResponderSettings("Mum", people, emptyList(), null, ReplyLanguage.PUNJABI, ZoneId.of("Asia/Karachi"), matchAsker = match) }
         val loc = object : LocationSource {
             override suspend fun current(timeout: Duration) = Fix(mumPos, 15f, now(), 64)
             override suspend fun lastKnown() = null
         }
         val tr = TextResponder({ settings() }, loc, PlaceNaming(null), now)
 
-        val toNoor = tr.onText(noor.phone, SmsProtocol.requestText("4821", ReplyLanguage.ENGLISH)) as TextDecision.Reply
+        val toNoor = tr.onText(noor.phone, SmsProtocol.requestText(ReplyLanguage.ENGLISH)) as TextDecision.Reply
         assertEquals(ReplyLanguage.ENGLISH, SmsProtocol.parse(toNoor.body)!!.language)
         assertEquals(ReplyLanguage.ENGLISH, toNoor.learned)
 
-        val urduAsk = SmsProtocol.requestText("4821", ReplyLanguage.URDU, follow = true)
+        val urduAsk = SmsProtocol.requestText(ReplyLanguage.URDU, follow = true)
         assertEquals(ReplyLanguage.URDU, SmsProtocol.requestLanguage(urduAsk))
         val toDadi = tr.onText(dadi.phone, urduAsk) as TextDecision.Reply
         assertEquals(ReplyLanguage.URDU, SmsProtocol.parse(toDadi.body)!!.language)
@@ -251,18 +252,18 @@ class AskTest {
         // Every request word in every language is understood, and matched.
         for (lang in ReplyLanguage.entries) {
             for (follow in listOf(false, true)) {
-                val ask = SmsProtocol.requestText("4821", lang, follow)
-                assertEquals(ask, "4821", SmsProtocol.requestCode(ask))
+                val ask = SmsProtocol.requestText(lang, follow)
+                assertTrue(ask, SmsProtocol.isRequest(ask))
                 assertEquals(ask, lang, SmsProtocol.requestLanguage(ask))
                 assertEquals(ask, follow, SmsProtocol.requestFollows(ask))
-                val plain = SmsProtocol.requestText("4821", lang, follow = true, plain = true)
+                val plain = SmsProtocol.requestText(lang, follow = true, plain = true)
                 assertEquals(plain, lang, SmsProtocol.requestLanguage(plain))
                 assertTrue(plain, SmsProtocol.requestPlain(plain) && SmsProtocol.requestFollows(plain))
             }
         }
 
         match = false
-        val fixed = tr.onText(noor.phone, "Location 4821") as TextDecision.Reply
+        val fixed = tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply
         assertEquals(tr.answer(settings(), ReplyLanguage.PUNJABI), fixed.body)
         assertTrue(fixed.body.startsWith(Phrasebook.of(ReplyLanguage.PUNJABI).prefix))
     }

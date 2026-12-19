@@ -65,7 +65,7 @@ class AppGraph(private val app: Application) {
 
     suspend fun responderSettings(): ResponderSettings {
         val s = settings.current()
-        return ResponderSettings(s.myName, s.people, s.familyCode, s.places, s.pausedUntil, s.replyLanguage, zone, matchAsker = s.matchAsker)
+        return ResponderSettings(s.myName, s.people, s.places, s.pausedUntil, s.replyLanguage, zone, matchAsker = s.matchAsker)
     }
 
     val textResponder = TextResponder(::responderSettings, location, naming, now)

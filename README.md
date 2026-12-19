@@ -4,8 +4,8 @@ Family safety by text, for Android (Kotlin, Jetpack Compose). Built from the "Kh
 
 Everything goes by SMS between the family's own phones. No server, no accounts, no internet needed, nothing to pay for or maintain. Users need a message package.
 
-- **Ask once.** "Location 4821" (the family code) by SMS; Mum's phone texts back her place, time, battery and a map link. Only people on her list get an answer.
-- **Follow for 30 minutes** (driving to pick her up). The request ends in " live". After the first reply, Mum's phone sends her position about once a minute while she moves (every 5 minutes while still) as **silent data SMS** to the app's port 6747 (`core/.../sms/Follow.kt`). They never show in the Messages app.
+- **Ask once.** "Khairiyat: Location?" by SMS; Mum's phone texts back her place, time, battery and a map link. Only people on her list get an answer.
+- **Follow for 30 minutes** (driving to pick her up). The request ends in " Live 30 min". After the first reply, Mum's phone sends her position about once a minute while she moves (every 5 minutes while still) as **silent data SMS** to the app's port 6747 (`core/.../sms/Follow.kt`). They never show in the Messages app.
 - **No map in the app.** The asker sees a compass, distance, "updated … ago" and battery, with buttons for Google Maps (`geo:` link) and Directions (`google.navigation:` link).
 - **Street names** come from Android's built-in `Geocoder` (free, no key), after saved places.
 
@@ -14,20 +14,20 @@ Everything goes by SMS between the family's own phones. No server, no accounts, 
 Some networks drop data SMS. Two checks, so following still works:
 
 - Mum's phone (`service/Following.kt`): if the first silent update isn't reported delivered within 90 seconds, the rest go as normal texts.
-- The follower (`core/.../ask/AskCoordinator.kt`): if no silent update arrives within 3 minutes of the reply, it asks again with " live sms" (normal-text updates). It remembers this per person (`Person.silentTexts`), so the next follow asks for normal texts straight away. "Stop following" sends a silent stop, or "Stop 4821" as a normal text.
+- The follower (`core/.../ask/AskCoordinator.kt`): if no silent update arrives within 3 minutes of the reply, it asks again with " by text" (normal-text updates). It remembers this per person (`Person.silentTexts`), so the next follow asks for normal texts straight away. "Stop following" sends a silent stop, or "Khairiyat: Stop" as a normal text.
 
 ## Languages
 
-There are nine: Roman Urdu, English, Urdu, Punjabi (Shahmukhi), Sindhi, Pashto, Hindi, Bengali and Arabic. They cover the app screens (per-app language, Android 13+ settings too) and the SMS texts.
+There are eight: English, Urdu, Punjabi (Shahmukhi), Sindhi, Pashto, Hindi, Bengali and Arabic. They cover the app screens (per-app language, Android 13+ settings too) and the SMS texts. Settings → Reply text has an "English letters" switch for Urdu, Punjabi, Sindhi and Pashto texts (one text instead of two).
 
 People in one family can each use a different language:
 
-- Each phone sends its request in its own language ("Location 4821", "کہاں 4821", "कहाँ 4821").
+- Each phone sends its request in its own language ("Khairiyat: Location?", "خیریت: کہاں؟").
 - Mum's phone replies in the language it was asked in. It also remembers that language per person, so Help, "I've reached" and low-battery texts reach each person in their language.
 - Every phone reads texts in any language and shows them in its own. A son on English and a mother on Punjabi each see their own language.
 - Settings → Reply text has a switch to turn this off ("Reply in each person's own language"), so every reply uses one fixed language.
 
-UI text lives in `tools/strings_core.py` (English, Urdu, Roman Urdu, complete) and `tools/strings_more.py` (the other six: everyday screens and alerts). Setup screens fall back to Urdu for Punjabi, Sindhi and Pashto, and to English for Hindi, Bengali and Arabic. Regenerate the files with `python3 tools/make_strings.py`. **Have native speakers review the six extra languages and the SMS phrasebook (`core/.../sms/Phrasebook.kt`) before release.**
+UI text lives in `tools/strings_core.py` (English and Urdu, complete) and `tools/strings_more.py` (the other six: everyday screens and alerts). Setup screens fall back to Urdu for Punjabi, Sindhi and Pashto, and to English for Hindi, Bengali and Arabic. Regenerate the files with `python3 tools/make_strings.py`. **Have native speakers review the six extra languages and the SMS phrasebook (`core/.../sms/Phrasebook.kt`) before release.**
 
 ## Build
 

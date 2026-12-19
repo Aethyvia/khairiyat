@@ -63,7 +63,7 @@
     <string name="can_ask">پوچھ سکتے ہیں</string>
     <string name="add_from_contacts">رابطوں سے شامل کریں</string>
     <string name="they_text">وہ یہ لکھیں</string>
-    <string name="code_note">%1$s خاندانی کوڈ ہے، تاکہ اجنبی نہ پوچھ سکیں۔ \"کہاں %1$s\" بھی چلتا ہے۔</string>
+    <string name="ask_note">صرف اس فہرست والوں کو جواب ملتا ہے۔ \"کہاں\" لکھنا بھی چلتا ہے۔</string>
     <string name="perms_title_share">خیریت کو آپ کی طرف سے جواب دینے دیں</string>
     <string name="perms_title_find">خیریت کو آپ کی طرف سے پوچھنے دیں</string>
     <string name="perm_texts">پیغام پڑھنا اور بھیجنا</string>
@@ -105,15 +105,14 @@
     <string name="add_person">کسی کو شامل کریں</string>
     <string name="their_name">ان کا نام، جیسے امی</string>
     <string name="their_number">ان کا فون نمبر</string>
-    <string name="family_code_4">خاندانی کوڈ (4 ہندسے، ان کے فون پر)</string>
-    <string name="add_error">براہ کرم نام، پورا فون نمبر اور 4 ہندسوں کا کوڈ لکھیں۔</string>
+    <string name="add_error">براہ کرم نام اور پورا فون نمبر لکھیں۔</string>
     <string name="wheres_x">%1$s چېرته دی؟</string>
     <string name="ask_where_x">وپوښتئ %1$s چېرته دی</string>
     <string name="ask_x">له %1$s وپوښتئ</string>
     <string name="place_on_map">ان کا مقام</string>
     <string name="not_asked_yet">تر اوسه نه دی پوښتل شوی</string>
     <string name="my_sharing">میری اپنی شیئرنگ</string>
-    <string name="sent_with_code">%1$s بجے کوڈ %2$s کے ساتھ بھیجا</string>
+    <string name="sent_at">%1$s بجے بھیجا</string>
     <string name="text_sent">پیغام ولېږل شو</string>
     <string name="no_internet_needed">کسی فون پر انٹرنیٹ کی ضرورت نہیں</string>
     <string name="checking">د %1$s تلیفون ګوري چې چېرته دي</string>
@@ -232,8 +231,6 @@
     <string name="language">ژبه</string>
     <string name="for_helper">خاندانی مددگار کے لیے</string>
     <string name="for_helper_sub">امی کے ساتھ ایک بار لگائیں۔ امی کو ان کی ضرورت نہیں۔</string>
-    <string name="family_code">خاندانی کوڈ</string>
-    <string name="family_code_sub">%1$s · ایک گھنٹے میں 3 بار پوچھنے پر خبردار</string>
     <string name="low_battery_send">بیٹری کم ہونے پر مقام بھیجیں</string>
     <string name="at_pct">%1$d%% پر</string>
     <string name="daily_check">روزانہ جانچ</string>

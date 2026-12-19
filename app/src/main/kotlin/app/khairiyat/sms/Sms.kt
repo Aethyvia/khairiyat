@@ -118,7 +118,7 @@ class SmsReceiver : BroadcastReceiver() {
             if (from.isEmpty()) return@forEach
             val app = context.applicationContext as KhairiyatApp
             when {
-                SmsProtocol.requestCode(body) != null || SmsProtocol.stopCode(body) != null -> SharingService.handleTextRequest(context, from, body)
+                SmsProtocol.isRequest(body) || SmsProtocol.isStop(body) -> SharingService.handleTextRequest(context, from, body)
                 else -> SmsProtocol.parse(body)?.let { app.graph.onKhairiyatText(from, it) }
             }
         }
@@ -147,17 +147,17 @@ class AndroidTextChannel(
     private val inbox: Inbox,
     private val language: () -> ReplyLanguage,
 ) : TextChannel {
-    override suspend fun sendRequest(person: Person, code: String, follow: Boolean, plain: Boolean) {
-        sender.send(person.phone, SmsProtocol.requestText(code, language(), follow, plain), tag = "ask:${person.id}")
+    override suspend fun sendRequest(person: Person, follow: Boolean, plain: Boolean) {
+        sender.send(person.phone, SmsProtocol.requestText(language(), follow, plain), tag = "ask:${person.id}")
     }
 
-    override suspend fun sendStop(person: Person, code: String, plain: Boolean) {
-        if (plain) return sender.send(person.phone, SmsProtocol.stopText(code), tag = "stoptext:${person.id}")
+    override suspend fun sendStop(person: Person, plain: Boolean) {
+        if (plain) return sender.send(person.phone, SmsProtocol.stopText(language()), tag = "stoptext:${person.id}")
         val tag = "stop:${person.id}:${System.currentTimeMillis()}"
         sender.sendFollow(person.phone, Follow.Stop, tag)
         // Not through in a minute: their network drops silent texts, so say it in a normal one.
         val ok = withTimeoutOrNull(60_000) { sender.status.first { it[tag] == Delivery.DELIVERED || it[tag] == Delivery.FAILED }[tag] }
-        if (ok != Delivery.DELIVERED) sender.send(person.phone, SmsProtocol.stopText(code), tag = "stoptext:${person.id}")
+        if (ok != Delivery.DELIVERED) sender.send(person.phone, SmsProtocol.stopText(language()), tag = "stoptext:${person.id}")
     }
 
     override fun replies(person: Person): Flow<SmsProtocol.Reply> =

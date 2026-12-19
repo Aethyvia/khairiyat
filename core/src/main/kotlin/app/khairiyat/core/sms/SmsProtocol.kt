@@ -10,12 +10,14 @@ import java.util.Locale
 /**
  * The texts Khairiyat sends and understands. Each reply is a normal SMS a person can read,
  * and still works if the other phone does not have Khairiyat: the Google Maps link opens anywhere.
+ * Only people on Mum's list get an answer, and it always goes back to the number that asked.
  *
- *   Request:  "Location 4821"  (or the word for "where" in any supported language, then the code)
- *   Follow:   "Location 4821 live"  the same answer, then silent updates for 30 minutes (see [Follow])
- *             "Location 4821 live sms"  the same, with updates as normal texts (silent ones don't get through)
- *   Stop:     "Stop 4821"  ends following, when silent texts don't get through
- *   Reply:    "Khairiyat: At Nani's house. 9:03 pm. Battery 64%. maps.google.com/?q=31.52041,74.35172 (20m)"
+ *   Request:  "Khairiyat: Location?"  (or the word for "where" in any supported language; "Kahan" alone works too)
+ *   Follow:   "Khairiyat: Location? Live 30 min"  the same answer, then silent updates for 30 minutes (see [Follow])
+ *             "... Live 30 min by text"  the same, with updates as normal texts (silent ones don't get through)
+ *   Stop:     "Khairiyat: Stop"  ends following, when silent texts don't get through
+ *   Reply:    "Khairiyat: At Nani's house\n9:03 pm\nBattery 64%\nmaps.google.com/?q=31.52041,74.35172#20m"
+ *             (the #20m is how close the reading is; Google Maps ignores it)
  *
  * The words come from [Phrasebook]. A phone reads replies in every language, whatever its own setting,
  * so Mum can reply in Punjabi to a son whose phone is set to English.
@@ -23,12 +25,13 @@ import java.util.Locale
 object SmsProtocol {
     private const val LINK = "maps.google.com/?q="
 
+    private val PREFIXES = Phrasebook.all.values.map { it.prefix }.distinct().joinToString("|") { Regex.escape(it) }
     private val REQUEST: Regex = run {
         val words = Phrasebook.all.values.flatMap { it.whereWords }.distinct().joinToString("|") { Regex.escape(it) }
-        Regex("""^\s*($words)\s*[:,؟?]?\s*(\d{4})(\s+live(\s+sms)?)?\s*[?.!؟]*\s*$""", RegexOption.IGNORE_CASE)
+        Regex("""^\s*(?:(?:$PREFIXES)\s*)?($words)\s*[?؟]?(\s+live(?:\s+30\s*min)?(\s+(?:by\s+text|sms))?)?\s*[?.!؟]*\s*$""", RegexOption.IGNORE_CASE)
     }
-    private val STOP = Regex("""^\s*stop\s+(\d{4})\s*$""", RegexOption.IGNORE_CASE)
-    private val COORDS = Regex("""maps\.google\.com/\?q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\s*\((\d+)m\))?""")
+    private val STOP = Regex("""^\s*(?:(?:$PREFIXES)\s*)?stop\s*[.!]*\s*$""", RegexOption.IGNORE_CASE)
+    private val COORDS = Regex("""maps\.google\.com/\?q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:(?:#|\s*\()(\d+)m\)?)?""")
     private val BATTERY = Regex("""(\d{1,3})\s*%""")
     private val TIME = Regex("""(\d{1,2}:\d{2}\s?(?:am|pm))""", RegexOption.IGNORE_CASE)
     private val TIME_FMT = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
@@ -56,24 +59,27 @@ object SmsProtocol {
 
     fun clock(t: Instant, zone: ZoneId): String = TIME_FMT.format(t.atZone(zone)).lowercase(Locale.ENGLISH)
 
-    /** The 4-digit family code, if [body] is a location request; null for anything else. */
-    fun requestCode(body: String): String? = REQUEST.matchEntire(body.trim())?.groupValues?.get(2)
+    /** [body] is a location request. */
+    fun isRequest(body: String): Boolean = REQUEST.matches(body.trim())
 
     /** A request that also asks to be followed for 30 minutes. */
-    fun requestFollows(body: String): Boolean = REQUEST.matchEntire(body.trim())?.groupValues?.get(3)?.isNotEmpty() == true
+    fun requestFollows(body: String): Boolean = REQUEST.matchEntire(body.trim())?.groupValues?.get(2)?.isNotEmpty() == true
 
     /** A follow request that wants updates as normal texts. */
-    fun requestPlain(body: String): Boolean = REQUEST.matchEntire(body.trim())?.groupValues?.get(4)?.isNotEmpty() == true
+    fun requestPlain(body: String): Boolean = REQUEST.matchEntire(body.trim())?.groupValues?.get(3)?.isNotEmpty() == true
 
-    /** The family code, if [body] is "Stop 4821". */
-    fun stopCode(body: String): String? = STOP.matchEntire(body.trim())?.groupValues?.get(1)
+    /** [body] asks to stop being followed. */
+    fun isStop(body: String): Boolean = STOP.matches(body.trim())
 
-    fun stopText(code: String) = "Stop $code"
+    fun stopText(lang: ReplyLanguage = ReplyLanguage.ENGLISH) = Phrasebook.of(lang).prefix + " Stop"
 
     /** The request, in the asker's own language, so the reply comes back in it too. */
-    fun requestText(code: String, lang: ReplyLanguage = ReplyLanguage.ENGLISH, follow: Boolean = false, plain: Boolean = false): String =
-        Phrasebook.of(lang).whereWords.first().replaceFirstChar { it.titlecase(Locale.ROOT) } + " " + code +
-            if (follow) (if (plain) " live sms" else " live") else ""
+    fun requestText(lang: ReplyLanguage = ReplyLanguage.ENGLISH, follow: Boolean = false, plain: Boolean = false): String {
+        val p = Phrasebook.of(lang)
+        val word = p.whereWords.first().replaceFirstChar { it.titlecase(Locale.ROOT) }
+        val q = if (word.first() in '\u0600'..'\u06FF') "؟" else "?"
+        return "${p.prefix} $word$q" + if (follow) " Live 30 min" + (if (plain) " by text" else "") else ""
+    }
 
     /** Which language a request was written in: the reply is written in the same one. */
     fun requestLanguage(body: String): ReplyLanguage? {
@@ -89,18 +95,13 @@ object SmsProtocol {
     fun clean(s: String) = s.replace('\u2019', '\'').replace('\u2018', '\'').replace('\u201C', '"').replace('\u201D', '"').trim()
 
     private fun link(at: LatLng, accuracyM: Float?) =
-        LINK + "%.5f,%.5f".format(Locale.ROOT, at.lat, at.lng) + (accuracyM?.let { " (${it.toInt()}m)" } ?: "")
+        LINK + "%.5f,%.5f".format(Locale.ROOT, at.lat, at.lng) + (accuracyM?.let { "#${it.toInt()}m" } ?: "")
 
     private fun ReplyLanguage.p() = Phrasebook.of(this)
 
-    /** Joins parts into sentences with the language's full stop, and puts the prefix in front. */
-    private fun compose(lang: ReplyLanguage, vararg parts: String?): String {
-        val p = lang.p()
-        val body = parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" ") { s ->
-            if (s.startsWith(LINK) || s.last() in STOPS || s.endsWith("!")) s else s + p.stop
-        }
-        return p.prefix + " " + body
-    }
+    /** One part per line, the first after the prefix. Lines cost less than ". " and read better. */
+    private fun compose(lang: ReplyLanguage, vararg parts: String?): String =
+        lang.p().prefix + " " + parts.filterNotNull().filter { it.isNotBlank() }.joinToString("\n") { it.trimEnd(*STOPS) }
 
     private fun at(lang: ReplyLanguage, place: String?) = place?.let { lang.p().atPrefix + clean(it) }
     private fun battery(lang: ReplyLanguage, pct: Int?) = pct?.let { lang.p().battery.format(Locale.ROOT, it) }
@@ -177,7 +178,7 @@ object SmsProtocol {
 
         val times = TIME.findAll(beforeLink).map { it.groupValues[1].lowercase(Locale.ENGLISH) }.toList()
         val battery = BATTERY.findAll(beforeLink).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 0..100 }
-        val sentences = beforeLink.split(*STOPS).map { it.trim() }.filter { it.isNotEmpty() }
+        val sentences = beforeLink.split(*STOPS, '\n').map { it.trim() }.filter { it.isNotEmpty() }
         fun isNoise(s: String) = TIME.matches(s) || (BATTERY.containsMatchIn(s) && s.length < 24)
         fun stripAt(s: String) = if (p.atPrefix.isNotEmpty()) s.removePrefix(p.atPrefix) else s
 
@@ -196,7 +197,7 @@ object SmsProtocol {
             Kind.PAUSED -> backAt = times.lastOrNull()
             Kind.HELP -> {
                 // Stop at the sentence end, so a help text with no name doesn't read the time's "9:" as one.
-                who = Regex(Regex.escape(p.help) + """\s*([^:.${p.stop}]+):""").find(rest)?.groupValues?.get(1)?.trim()
+                who = Regex(Regex.escape(p.help) + """\s*([^:.\n${p.stop}]+):""").find(rest)?.groupValues?.get(1)?.trim()
                 place = sentences.drop(1).firstOrNull { !isNoise(it) }?.let(::stripAt)
             }
             Kind.REACHED -> place = sentences.firstOrNull()?.removePrefix(p.reached)?.trim()?.ifEmpty { null }

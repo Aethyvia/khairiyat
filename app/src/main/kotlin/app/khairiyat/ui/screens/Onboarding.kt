@@ -130,40 +130,28 @@ private fun Bullet(icon: androidx.compose.ui.graphics.vector.ImageVector, text: 
     }
 }
 
-/** A language on the language page: its own script, and its English-letters version if there is one. */
-data class LangChoice(
-    val name: String, val english: String?, val tag: String, val reply: ReplyLanguage,
-    val latinTag: String? = null, val latinReply: ReplyLanguage? = null,
-) {
-    val hasLatin get() = latinReply != null
-    /** Screens change too (Urdu, Hindi), not only the texts (Punjabi, Sindhi, Pashto keep their script). */
-    val latinScreens get() = latinTag != null && latinTag != tag
-
+/** A language: screens in its own script; texts can also go in English letters where [latinReply] exists. */
+data class LangChoice(val name: String, val english: String?, val tag: String, val reply: ReplyLanguage, val latinReply: ReplyLanguage? = null) {
     companion object {
         val all = listOf(
             LangChoice("English", null, "en", ReplyLanguage.ENGLISH),
-            LangChoice("اردو", "Urdu", "ur", ReplyLanguage.URDU, "ur-Latn", ReplyLanguage.ROMAN_URDU),
-            LangChoice("پنجابی", "Punjabi", "pa-Arab", ReplyLanguage.PUNJABI, "pa-Arab", ReplyLanguage.ROMAN_PUNJABI),
-            LangChoice("سنڌي", "Sindhi", "sd", ReplyLanguage.SINDHI, "sd", ReplyLanguage.ROMAN_SINDHI),
-            LangChoice("پښتو", "Pashto", "ps", ReplyLanguage.PASHTO, "ps", ReplyLanguage.ROMAN_PASHTO),
-            // Hindi in English letters is the same Hindustani as Roman Urdu.
-            LangChoice("हिन्दी", "Hindi", "hi", ReplyLanguage.HINDI, "hi-Latn", ReplyLanguage.ROMAN_URDU),
+            LangChoice("اردو", "Urdu", "ur", ReplyLanguage.URDU, ReplyLanguage.ROMAN_URDU),
+            LangChoice("پنجابی", "Punjabi", "pa-Arab", ReplyLanguage.PUNJABI, ReplyLanguage.ROMAN_PUNJABI),
+            LangChoice("سنڌي", "Sindhi", "sd", ReplyLanguage.SINDHI, ReplyLanguage.ROMAN_SINDHI),
+            LangChoice("پښتو", "Pashto", "ps", ReplyLanguage.PASHTO, ReplyLanguage.ROMAN_PASHTO),
+            LangChoice("हिन्दी", "Hindi", "hi", ReplyLanguage.HINDI),
             LangChoice("বাংলা", "Bengali", "bn", ReplyLanguage.BENGALI),
             LangChoice("العربية", "Arabic", "ar", ReplyLanguage.ARABIC),
         )
 
-        /** The choice and whether English letters are on, from what is saved. */
-        fun of(tag: String, reply: ReplyLanguage): Pair<LangChoice, Boolean> {
-            val c = all.firstOrNull { it.latinScreens && it.latinTag == tag }?.let { return it to true }
-                ?: all.firstOrNull { it.tag == tag } ?: all[1]
-            return c to (c.latinReply != null && reply == c.latinReply)
-        }
+        /** The screen language saved as [tag]; older "ur-Latn" style tags count as their language. */
+        fun of(tag: String) = all.firstOrNull { it.tag == tag } ?: all.firstOrNull { it.tag.substringBefore('-') == tag.substringBefore('-') } ?: all[0]
 
-        /** "اردو · English letters", for the Settings row. */
-        fun label(tag: String, reply: ReplyLanguage, lettersWord: String): String {
-            val (c, latin) = of(tag, reply)
-            return if (latin) "${c.name} · $lettersWord" else c.name
-        }
+        /** The language a reply language belongs to, in its script or in English letters. */
+        fun forReply(r: ReplyLanguage) = all.firstOrNull { it.reply == r || it.latinReply == r } ?: all[0]
+
+        /** "پنجابی, English letters" rather than a separate "Roman Punjabi". */
+        fun replyLabel(r: ReplyLanguage, lettersWord: String) = forReply(r).let { if (r == it.latinReply) "${it.name}, $lettersWord" else it.name }
     }
 }
 
@@ -173,13 +161,13 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
     val g = LocalContext.current.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val (current, latin) = LangChoice.of(s.language, s.replyLanguage)
-    fun apply(c: LangChoice, englishLetters: Boolean) {
-        val on = englishLetters && c.hasLatin
-        val tag = if (on) c.latinTag!! else c.tag
+    val current = LangChoice.of(s.language)
+    fun apply(c: LangChoice) {
+        if (c == current) return
         scope.launch {
-            g.settings.update { it.copy(language = tag, replyLanguage = if (on) c.latinReply!! else c.reply) }
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+            // Texts follow the new language too; English letters for texts are in Settings > Reply text.
+            g.settings.update { it.copy(language = c.tag, replyLanguage = c.reply) }
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(c.tag))
         }
     }
     val title = stringResource(if (inSettings) R.string.language else R.string.lang_title)
@@ -199,7 +187,7 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (on) K.c.navy else K.c.white),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable { apply(c, latin) }.padding(horizontal = 14.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable { apply(c) }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) K.c.yellow else K.c.lilac), contentAlignment = Alignment.Center) {
@@ -208,11 +196,6 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
                     Text(c.name, style = K.t.button, color = if (on) K.c.white else K.c.navy, modifier = Modifier.weight(1f))
                     // Its name in English, for the family member helping with setup.
                     c.english?.let { Text(it, style = K.t.small, color = if (on) K.c.white else K.c.muted) }
-                }
-                if (on && c.hasLatin) {
-                    ToggleRow(stringResource(R.string.english_letters),
-                        stringResource(if (c.latinScreens) R.string.english_letters_all else R.string.english_letters_texts),
-                        latin, { apply(c, !latin) }, bg = K.c.paleYellow)
                 }
             }
         }
@@ -343,8 +326,8 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
         Pill(stringResource(R.string.add_from_contacts), KIcons.Plus, pick, bg = K.c.white)
         Card(bg = K.c.navy) {
             Text(stringResource(R.string.they_text), style = K.t.small, color = K.c.white)
-            Text(SmsProtocol.requestText(s.familyCode, s.replyLanguage), style = K.t.h2, color = K.c.yellow)
-            Text(stringResource(R.string.code_note, s.familyCode), style = K.t.small, color = K.c.white)
+            Text(SmsProtocol.requestText(s.replyLanguage), style = K.t.h2, color = K.c.yellow)
+            Text(stringResource(R.string.ask_note), style = K.t.small, color = K.c.white)
         }
         if (!inSettings) BigButton(stringResource(R.string.next), KIcons.ArrowRight, {
             nav.navigate("perms")

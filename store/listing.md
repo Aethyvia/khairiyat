@@ -12,7 +12,7 @@ Khairiyat helps families know everyone is okay, even with no internet.
 Ask where someone is, and their phone texts back their place, the time and their battery. It's an ordinary text message, so it works on any signal, with no data and no account.
 
 ONE TEXT, ONE ANSWER
-• Ask "Location 4821" (your family code) and get back "At Nani's house. 9:03 pm. Battery 64%" with a map link.
+• Ask with one tap and get back their place, the time and their battery, with a map link.
 • Works on cheap phones, old phones and phones with no internet.
 
 FOLLOW FOR 30 MINUTES
@@ -35,7 +35,7 @@ MADE FOR EVERY AGE
 • Daily self-check that tells a family helper if something needs fixing.
 
 YOUR FAMILY'S LANGUAGES
-Roman Urdu, English, Urdu, Punjabi, Sindhi, Pashto, Hindi, Bengali and Arabic. Each person reads texts in their own language.
+English, Urdu, Punjabi, Sindhi, Pashto, Hindi, Bengali and Arabic. Each person reads texts in their own language, and Urdu, Punjabi, Sindhi and Pashto texts can go in English letters to fit in one text.
 
 PRIVATE BY DESIGN
 No ads. No analytics. No accounts. No server: nothing is sent to us. Your list of people and places stays on your phone.

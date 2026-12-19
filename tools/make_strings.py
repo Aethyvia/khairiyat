@@ -18,11 +18,11 @@ from strings_more import M  # noqa: E402  key -> (pa-Arab, sd, ps, hi, bn, ar)
 RES = os.path.join(HERE, "..", "app", "src", "main", "res")
 
 # folder suffix, how to get the text, fallback language
-CORE = {"en": 0, "ur": 1, "ur-Latn": 2, "hi-Latn": 2}  # Hindi in English letters reads as Roman Urdu
+CORE = {"en": 0, "ur": 1}  # column 2 (Roman Urdu) is kept for texts work, not screens
 MORE = {"pa-Arab": 0, "sd": 1, "ps": 2, "hi": 3, "bn": 4, "ar": 5}
 FALLBACK = {"pa-Arab": "ur", "sd": "ur", "ps": "ur", "hi": "en", "bn": "en", "ar": "en"}
 FOLDER = {
-    "en": "values", "ur": "values-ur", "ur-Latn": "values-b+ur+Latn", "hi-Latn": "values-b+hi+Latn",
+    "en": "values", "ur": "values-ur",
     "pa-Arab": "values-b+pa+Arab", "sd": "values-sd", "ps": "values-ps",
     "hi": "values-hi", "bn": "values-bn", "ar": "values-ar",
 }

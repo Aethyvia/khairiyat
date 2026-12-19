@@ -147,14 +147,14 @@ fun FindListScreen(nav: NavController) {
         s.finds.forEach { p ->
             PersonRow(p.name, p.phone) {
                 // Still on your other list: only stops you asking them.
-                scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(findable = false, code = null) } } }
+                scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(findable = false) } } }
             }
         }
         Pill(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") }, bg = K.c.white)
     }
 }
 
-/** Add someone to ask: their number and the family code on their phone. */
+/** Add someone to ask: their name and number. */
 @Composable
 fun AddPersonScreen(nav: NavController, setup: Boolean) {
     val g = LocalContext.current.graph
@@ -162,7 +162,6 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
     val pick = rememberContactPicker { n, p -> name = n; phone = p }
     val title = stringResource(R.string.add_person)
@@ -172,19 +171,16 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
         Pill(stringResource(R.string.add_from_contacts), KIcons.Plus, pick, bg = K.c.white)
         KField(name, { name = it }, stringResource(R.string.their_name))
         KField(phone, { phone = it }, stringResource(R.string.their_number), number = true)
-        KField(code, { code = it.filter(Char::isDigit).take(4) }, stringResource(R.string.family_code_4), number = true)
         error?.let { Note(stringResource(it), KIcons.Warning) }
         BigButton(stringResource(R.string.save), KIcons.Check, {
-            if (name.isBlank() || phone.filter(Char::isDigit).length < 7 || code.length != 4) { error = R.string.add_error; return@BigButton }
+            if (name.isBlank() || phone.filter(Char::isDigit).length < 7) { error = R.string.add_error; return@BigButton }
             scope.launch {
-                // Their code stays with them: asking several people never mixes them up,
-                // and this phone's own code (for those who find it) is left alone.
                 g.settings.update { st ->
                     val same = st.people.firstOrNull { app.khairiyat.core.model.Phones.same(it.phone, phone) }
                     st.copy(people = if (same != null) st.people.map {
-                        if (it.id == same.id) it.copy(findable = true, code = code) else it
+                        if (it.id == same.id) it.copy(findable = true) else it
                     } else st.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), phone.trim(), canAsk = false,
-                        findable = true, code = code))
+                        findable = true))
                 }
                 if (setup) nav.navigate("perms") else nav.popBackStack()
             }
@@ -220,13 +216,12 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
     val ctx = LocalContext.current
     val s by ctx.graph.settings.flow.collectAsStateWithLifecycle()
     val sent = Notifications.time(ctx, u.startedAt)
-    val code = u.person.code ?: s.familyCode
-    val title = SmsProtocol.requestText(code, s.replyLanguage).substringBeforeLast(' ')
+    val title = SmsProtocol.requestText(s.replyLanguage).substringAfter(' ')
     KScreen {
         TopBar({ nav.popBackStack() }, title)
         Card(bg = K.c.navy) {
             Text(title, style = K.t.h1, color = K.c.yellow)
-            Text(stringResource(R.string.sent_with_code, sent, code), style = K.t.small, color = K.c.white)
+            Text(stringResource(R.string.sent_at, sent), style = K.t.small, color = K.c.white)
         }
         Card {
             Step("1", stringResource(R.string.text_sent), stringResource(R.string.no_internet_needed), true, false)

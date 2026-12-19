@@ -18,12 +18,15 @@ class SmsProtocolTest {
 
     @Test
     fun requests() {
-        assertEquals("4821", SmsProtocol.requestCode("Location 4821"))
-        assertEquals("4821", SmsProtocol.requestCode("  kahan 4821? "))
-        assertEquals("4821", SmsProtocol.requestCode("کہاں 4821"))
-        for (w in listOf("کتھے", "ڪٿي", "چیرته", "कहाँ", "কোথায়", "أين")) assertEquals(w, "4821", SmsProtocol.requestCode("$w 4821"))
-        assertNull(SmsProtocol.requestCode("Location"))
-        assertNull(SmsProtocol.requestCode("Where are you? 4821 lol"))
+        for (t in listOf("Khairiyat: Location?", "Location", "  kahan? ", "کہاں", "خیریت: کہاں؟", "Khairiyat: Location? Live 30 min"))
+            assertTrue(t, SmsProtocol.isRequest(t))
+        for (w in listOf("کتھے", "ڪٿي", "چیرته", "कहाँ", "কোথায়", "أين")) assertTrue(w, SmsProtocol.isRequest(w))
+        assertFalse(SmsProtocol.isRequest("Where are you? lol"))
+        assertFalse(SmsProtocol.isRequest("Khairiyat: Location is off"))
+        assertTrue(SmsProtocol.isStop("Khairiyat: Stop") && SmsProtocol.isStop("stop"))
+        assertFalse(SmsProtocol.isStop("Stop the car"))
+        // Old texts still read: the accuracy used to follow the link in brackets.
+        assertEquals(20f, SmsProtocol.parse("Khairiyat: At Home. 9:03 pm. Battery 64%. maps.google.com/?q=31.52041,74.35172 (20m)")!!.accuracyM)
     }
 
     @Test
@@ -40,7 +43,7 @@ class SmsProtocolTest {
             assertEquals(20f, r.accuracyM)
         }
         assertEquals(
-            "Khairiyat: At Nani's house. 9:03 pm. Battery 64%. maps.google.com/?q=31.52041,74.35172 (20m)",
+            "Khairiyat: At Nani's house\n9:03 pm\nBattery 64%\nmaps.google.com/?q=31.52041,74.35172#20m",
             SmsProtocol.here(ReplyLanguage.ENGLISH, "Nani's house", "9:03 pm", 64, nani, 20f),
         )
     }

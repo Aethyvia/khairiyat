@@ -32,7 +32,6 @@ fun interface PlaceNamer {
 data class ResponderSettings(
     val myName: String,
     val people: List<Person>,
-    val familyCode: String,
     val places: List<SavedPlace>,
     val pausedUntil: Instant?,
     val replyLanguage: ReplyLanguage,
@@ -62,7 +61,7 @@ class PlaceNaming(private val namer: PlaceNamer?) {
 }
 
 sealed interface TextDecision {
-    /** Not someone on the list, or wrong code: say nothing. */
+    /** Not someone on the list: say nothing. */
     data object Ignore : TextDecision
     /**
      * [learned] is set when the asker's language is new or changed, so the app can remember it.
@@ -72,11 +71,11 @@ sealed interface TextDecision {
         val to: Person, val body: String, val tooManyAsks: Boolean,
         val learned: ReplyLanguage? = null, val follow: Boolean = false, val plain: Boolean = false,
     ) : TextDecision
-    /** "Stop 4821" from someone being sent updates. */
+    /** "Khairiyat: Stop" from someone being sent updates. */
     data class Stop(val from: Person) : TextDecision
 }
 
-/** Answers "Location 4821" texts on Mum's phone. */
+/** Answers "Khairiyat: Location?" texts on Mum's phone, from people on her list. */
 class TextResponder(
     private val settings: suspend () -> ResponderSettings,
     private val location: LocationSource,
@@ -88,12 +87,10 @@ class TextResponder(
 
     suspend fun onText(fromNumber: String, body: String): TextDecision {
         val s = settings()
-        SmsProtocol.stopCode(body)?.let { code ->
-            if (code != s.familyCode) return TextDecision.Ignore
+        if (SmsProtocol.isStop(body)) {
             return s.people.firstOrNull { Phones.same(it.phone, fromNumber) }?.let { TextDecision.Stop(it) } ?: TextDecision.Ignore
         }
-        val code = SmsProtocol.requestCode(body) ?: return TextDecision.Ignore
-        if (code != s.familyCode) return TextDecision.Ignore
+        if (!SmsProtocol.isRequest(body)) return TextDecision.Ignore
         val person = s.people.firstOrNull { it.canAsk && Phones.same(it.phone, fromNumber) } ?: return TextDecision.Ignore
         val tooMany = countAsk(person, s.warnAfterAsksPerHour)
         val asked = SmsProtocol.requestLanguage(body)

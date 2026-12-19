@@ -68,7 +68,7 @@ Everything goes by SMS from the users' own SIMs, so they need a message package 
 Ask a native speaker to read:
 - `core/src/main/kotlin/app/khairiyat/core/sms/Phrasebook.kt`: the SMS wording. **Most important**, because it's what family members receive.
 - `tools/strings_more.py`: Punjabi, Sindhi, Pashto, Hindi, Bengali and Arabic screens.
-- `tools/strings_core.py`: Urdu and Roman Urdu.
+- `tools/strings_core.py`: Urdu (the third column, Roman Urdu, is not used on screens).
 
 After edits, run `python3 tools/make_strings.py` and `./gradlew -PcoreOnly :core:test`.
 
@@ -92,7 +92,7 @@ Install a debug build with `./gradlew installDebug`, or in Android Studio press 
 - [ ] "Come and get me": countdown, texts sent, the call starts, the other phone shows the full-screen alarm, "I'm coming" goes back.
 - [ ] "I've reached" from the widget and from a saved place (arrival alert).
 - [ ] Languages: phone A in English, phone B in Urdu. Each gets texts in its own language.
-- [ ] Wrong family code, and a number that isn't on the list: no reply is sent.
+- [ ] A number that isn't on the list asks: no reply is sent.
 - [ ] Accessibility: large text, Listen, hold-to-press.
 
 Send me anything that fails (a screenshot and what you did), and I'll fix it.

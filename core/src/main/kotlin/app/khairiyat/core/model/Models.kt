@@ -29,8 +29,6 @@ data class Person(
      */
     val language: ReplyLanguage? = null,
     val findable: Boolean = false,
-    /** The family code on their phone, for asking them. Null on old setups: then the phone's own code. */
-    val code: String? = null,
     /** Whether silent follow updates from them reach this phone: null until tried. False: ask for normal texts. */
     val silentTexts: Boolean? = null,
 )

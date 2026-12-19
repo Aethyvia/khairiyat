@@ -63,7 +63,7 @@
     <string name="can_ask">Can ask</string>
     <string name="add_from_contacts">Add from contacts</string>
     <string name="they_text">They text</string>
-    <string name="code_note">%1$s is the family code, so strangers can\'t ask. \"Kahan %1$s\" works too.</string>
+    <string name="ask_note">Only people on this list get an answer. Typing \"Kahan\" works too.</string>
     <string name="perms_title_share">Let Khairiyat answer for you</string>
     <string name="perms_title_find">Let Khairiyat ask for you</string>
     <string name="perm_texts">Read and send texts</string>
@@ -105,15 +105,14 @@
     <string name="add_person">Add someone</string>
     <string name="their_name">Their name, e.g. Mum</string>
     <string name="their_number">Their phone number</string>
-    <string name="family_code_4">Family code (4 numbers, on their phone)</string>
-    <string name="add_error">Please fill in the name, the full phone number and the 4-number code.</string>
+    <string name="add_error">Please fill in the name and the full phone number.</string>
     <string name="wheres_x">%1$s कहाँ है?</string>
     <string name="ask_where_x">पूछें %1$s कहाँ है</string>
     <string name="ask_x">%1$s से पूछें</string>
     <string name="place_on_map">Their place</string>
     <string name="not_asked_yet">अभी नहीं पूछा</string>
     <string name="my_sharing">My own sharing</string>
-    <string name="sent_with_code">Sent %1$s with code %2$s</string>
+    <string name="sent_at">Sent %1$s</string>
     <string name="text_sent">मैसेज भेज दिया</string>
     <string name="no_internet_needed">No internet needed on either phone</string>
     <string name="checking">%1$s का फ़ोन देख रहा है कि वे कहाँ हैं</string>
@@ -232,8 +231,6 @@
     <string name="language">भाषा</string>
     <string name="for_helper">For the family helper</string>
     <string name="for_helper_sub">Set once with Mum. Mum doesn\'t need these.</string>
-    <string name="family_code">Family code</string>
-    <string name="family_code_sub">%1$s · warns after 3 asks in an hour</string>
     <string name="low_battery_send">Send my place on low battery</string>
     <string name="at_pct">At %1$d%%</string>
     <string name="daily_check">Daily check</string>

@@ -39,6 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import kotlin.math.roundToInt
+import app.khairiyat.core.geo.Geo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -296,11 +300,15 @@ fun Step(n: String, title: String, sub: String?, done: Boolean, active: Boolean)
 /**
  * The compass from the texts-only design: no map service, worked out on the phone.
  * [bearingDeg] is where they are from you; [distanceM] how far. Null bearing: centred pin.
+ * Their dot sits under their name, joined to yours by a line with the distance on it.
  */
 @Composable
 fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modifier = Modifier, ringKm: Double = 1.0) {
     val c = K.c
     val northLabel = "N"
+    val there: ((Float, Float) -> Offset)? = if (bearingDeg != null && distanceM != null) {
+        { w, h -> radarPoint(w, h, bearingDeg, distanceM, ringKm) }
+    } else null
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.radar1)) {
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2, size.height / 2)
@@ -315,31 +323,52 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
                 drawLine(c.muted, Offset(center.x + (o * sin(a)).toFloat(), center.y - (o * cos(a)).toFloat()),
                     Offset(center.x + ((o - len) * sin(a)).toFloat(), center.y - ((o - len) * cos(a)).toFloat()), 3f)
             }
+            there?.invoke(size.width, size.height)?.let { p ->
+                drawLine(c.navy, center, p, 5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+                drawCircle(c.navy, 8.dp.toPx(), p)
+                drawCircle(c.yellow, 5.dp.toPx(), p)
+            }
             drawCircle(c.blue, 13.dp.toPx() / 1.4f, center)
             drawCircle(Color.White, 13.dp.toPx() / 1.4f, center, style = Stroke(4f))
-            if (bearingDeg != null && distanceM != null) {
-                // Rings at ringKm and 2 * ringKm; anything farther sits at the edge.
-                val frac = (distanceM / (ringKm * 1000 * 2)).coerceIn(0.12, 0.86) * 0.86
-                val a = Math.toRadians(bearingDeg)
-                val p = Offset(center.x + (r * frac * sin(a)).toFloat(), center.y - (r * frac * cos(a)).toFloat())
-                drawLine(c.navy, center, p, 6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 12f)))
-                drawCircle(c.navy.copy(alpha = 0.25f), 9.dp.toPx(), p)
-            }
         }
         Text(northLabel, style = K.t.title, color = c.navy, modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         Text(stringResource(R.string.you), style = K.t.small, color = c.navy, modifier = Modifier.align(Alignment.Center).padding(top = 52.dp))
-        if (bearingDeg != null && distanceM != null) RadarPin(name, bearingDeg, distanceM, ringKm)
-        else PinBubble(name, Modifier.align(Alignment.Center).padding(bottom = 110.dp))
+        if (there != null && distanceM != null) {
+            // The distance halfway along the line, then the name just above their dot.
+            AtPoint({ w, h -> val p = there(w, h); Offset((w / 2 + p.x) / 2, (h / 2 + p.y) / 2) }, above = 0f) {
+                Text(Geo.distanceText(distanceM), style = K.t.small, color = c.navy,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 8.dp, vertical = 2.dp))
+            }
+            val lift = with(LocalDensity.current) { 10.dp.toPx() }
+            AtPoint(there, above = lift) { PinBubble(name) }
+        } else PinBubble(name, Modifier.align(Alignment.Center).padding(bottom = 110.dp))
     }
 }
 
-@Composable
-private fun BoxScope.RadarPin(name: String, bearingDeg: Double, distanceM: Double, ringKm: Double) {
-    val frac = ((distanceM / (ringKm * 1000 * 2)).coerceIn(0.12, 0.86) * 0.86).toFloat()
+/** Where they are on the radar, in pixels. Rings at ringKm and 2 * ringKm; anything farther sits at the edge. */
+private fun radarPoint(w: Float, h: Float, bearingDeg: Double, distanceM: Double, ringKm: Double): Offset {
+    val r = min(w, h) / 2
+    val frac = (distanceM / (ringKm * 1000 * 2)).coerceIn(0.35, 1.0) * 0.86
     val a = Math.toRadians(bearingDeg)
-    // BiasAlignment: -1..1 on each axis, from the centre.
-    Box(Modifier.align(androidx.compose.ui.BiasAlignment((frac * sin(a)).toFloat(), (-frac * cos(a)).toFloat() - 0.16f))) {
-        PinBubble(name)
+    return Offset(w / 2 + (r * frac * sin(a)).toFloat(), h / 2 - (r * frac * cos(a)).toFloat())
+}
+
+/**
+ * Places [content] centred on a point of the parent box: [above] = 0 centres it there, more sits its
+ * bottom that far above the point. Kept inside the box.
+ */
+@Composable
+private fun BoxScope.AtPoint(point: (Float, Float) -> Offset, above: Float, content: @Composable () -> Unit) {
+    Layout(content, Modifier.matchParentSize()) { measurables, cons ->
+        val pl = measurables.first().measure(cons.copy(minWidth = 0, minHeight = 0))
+        layout(cons.maxWidth, cons.maxHeight) {
+            val p = point(cons.maxWidth.toFloat(), cons.maxHeight.toFloat())
+            val y = if (above > 0f) p.y - above - pl.height else p.y - pl.height / 2f
+            pl.place(
+                (p.x - pl.width / 2f).coerceIn(0f, (cons.maxWidth - pl.width).toFloat().coerceAtLeast(0f)).roundToInt(),
+                y.coerceIn(0f, (cons.maxHeight - pl.height).toFloat().coerceAtLeast(0f)).roundToInt(),
+            )
+        }
     }
 }
 

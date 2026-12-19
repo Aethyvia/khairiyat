@@ -74,15 +74,11 @@ fun SettingsScreen(nav: NavController) {
         NavRow(stringResource(R.string.role_title), stringResource(when (s.role) { Role.FIND -> R.string.role_find; Role.SHARE -> R.string.role_share; Role.BOTH -> R.string.role_both }),
             { nav.navigate("role_edit") }, KIcons.Heart)
         NavRow(stringResource(R.string.accessibility), stringResource(R.string.access_summary), { nav.navigate("access") }, KIcons.TextSize)
-        NavRow(stringResource(R.string.language), LangChoice.label(s.language, s.replyLanguage, stringResource(R.string.english_letters)),
+        NavRow(stringResource(R.string.language), LangChoice.of(s.language).name,
             { nav.navigate("language_edit") }, KIcons.Globe)
 
         Text(stringResource(R.string.for_helper), style = K.t.h2, color = K.c.navy, modifier = Modifier.padding(top = 12.dp))
         Text(stringResource(R.string.for_helper_sub), style = K.t.small, color = K.c.navy)
-        Card {
-            Text(stringResource(R.string.family_code), style = K.t.title, color = K.c.navy)
-            Text(stringResource(R.string.family_code_sub, s.familyCode), style = K.t.small, color = K.c.muted)
-        }
         if (s.role.shares) {
             ToggleRow(stringResource(R.string.low_battery_send), stringResource(R.string.at_pct, s.lowBatteryAt), s.lowBatteryAt > 0, {
                 scope.launch { g.settings.update { it.copy(lowBatteryAt = if (it.lowBatteryAt > 0) 0 else 10) } }
@@ -92,7 +88,7 @@ fun SettingsScreen(nav: NavController) {
             })
             NavRow(stringResource(R.string.is_it_working), null, { nav.navigate("check") }, KIcons.Check)
         }
-        NavRow(stringResource(R.string.reply_text_sim), s.replyLanguage.nativeName, { nav.navigate("reply_text") }, KIcons.Sms)
+        NavRow(stringResource(R.string.reply_text_sim), LangChoice.replyLabel(s.replyLanguage, stringResource(R.string.english_letters)), { nav.navigate("reply_text") }, KIcons.Sms)
         NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
         NavRow(stringResource(R.string.privacy_policy), null, { nav.navigate("privacy") }, KIcons.Check)
     }
@@ -202,12 +198,16 @@ fun ReplyTextScreen(nav: NavController) {
         }
         Text(stringResource(R.string.write_in), style = K.t.h2, color = K.c.navy)
         Text(stringResource(R.string.write_in_sub), style = K.t.small, color = K.c.muted)
-        ReplyLanguage.entries.forEach { l ->
-            ChoiceCard(l.nativeName, stringResource(when {
-                l == ReplyLanguage.ROMAN_URDU -> R.string.fits_one_best
-                l.latin -> R.string.fits_one
-                else -> R.string.needs_two
-            }), s.replyLanguage == l, { scope.launch { g.settings.update { it.copy(replyLanguage = l) } } })
+        // Each language once; English letters is one switch for the languages that have them.
+        val cur = LangChoice.forReply(s.replyLanguage)
+        val letters = s.replyLanguage == cur.latinReply
+        fun setReply(l: ReplyLanguage) { scope.launch { g.settings.update { it.copy(replyLanguage = l) } } }
+        LangChoice.all.forEach { c ->
+            ChoiceCard(c.name, c.english, c == cur, { setReply(if (letters && c.latinReply != null) c.latinReply else c.reply) })
+        }
+        cur.latinReply?.let { latin ->
+            ToggleRow(stringResource(R.string.english_letters), stringResource(R.string.fits_one_best), letters,
+                { setReply(if (letters) cur.reply else latin) })
         }
         Note(stringResource(R.string.texts_cost_note), KIcons.Sms, bg = K.c.white)
         Card {
@@ -222,7 +222,8 @@ fun ReplyTextScreen(nav: NavController) {
             Text(stringResource(R.string.each_person_gets), style = K.t.h2, color = K.c.navy)
             s.people.forEach { p ->
                 val l = s.languageFor(p)
-                Fact(KIcons.Globe, p.name, if (s.matchAsker && p.language == null) stringResource(R.string.lang_until_heard, l.nativeName) else l.nativeName)
+                val name = LangChoice.replyLabel(l, stringResource(R.string.english_letters))
+                Fact(KIcons.Globe, p.name, if (s.matchAsker && p.language == null) stringResource(R.string.lang_until_heard, name) else name)
             }
         }
     }
