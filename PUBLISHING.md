@@ -62,9 +62,7 @@ After your first upload, Play Console → Test and release → App integrity als
 3. Download `google-services.json` and put it in `app/`.
 4. **Build → Authentication → Sign-in method:** turn on **Anonymous**.
 5. **Build → Firestore Database:** create it in production mode. Pick a nearby region (e.g. `asia-south1`); this can't be changed later.
-6. **Firestore → TTL policies:** add two. This makes Firebase delete old records by itself:
-   - Collection group `pairCodes`, field `expireAt`
-   - Collection group `sessions`, field `expireAt`
+6. **No TTL policies:** they need billing, which would move the project off the free plan. The phones delete old link codes and sessions themselves (`FirebaseLive.cleanUp`). In Authentication, leave **automatic clean-up of anonymous accounts off**: a phone's family membership is tied to its anonymous account.
 7. **App Check:** register the Android app with **Play Integrity** (it asks for the app-signing SHA-256). Run the app for a few days, check that verified requests show up, then press **Enforce** for Cloud Firestore.
    - For debug builds, copy the debug token from Logcat ("DebugAppCheckProvider") into App Check → Manage debug tokens.
 8. Install the Firebase command-line tool on your computer (`npm install -g firebase-tools`), then in the project folder:

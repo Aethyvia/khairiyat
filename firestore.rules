@@ -6,13 +6,15 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function member(fid) { return signedIn() && exists(/databases/$(db)/documents/families/$(fid)/members/$(request.auth.uid)); }
 
-    // A 6-number link code lives 15 minutes. Read by exact code only: codes cannot be listed.
+    // A 6-number link code lives 15 minutes. Read by exact code only; a phone can list only the codes it made.
     match /pairCodes/{code} {
       allow get: if signedIn() && resource.data.expiresAt > request.time.toMillis();
       allow create: if signedIn() && request.resource.data.memberId == request.auth.uid;
-      // Whoever used the code deletes it straight away. A TTL policy on "expireAt" catches the rest.
+      // Whoever used the code deletes it straight away. The phone that made it deletes it once
+      // expired, which needs listing its own codes (the free plan has no TTL policies).
       allow delete: if signedIn();
-      allow list, update: if false;
+      allow list: if signedIn() && resource.data.memberId == request.auth.uid;
+      allow update: if false;
     }
 
     // The shared count of today's writes, so every phone can stop before the free plan's limit.
@@ -37,7 +39,9 @@ service cloud.firestore {
         allow create: if member(fid) && request.resource.data.from == request.auth.uid;
         // Only the asker and the person being asked can change a session.
         allow update: if member(fid) && request.auth.uid in [resource.data.from, resource.data.to];
-        allow delete: if false;
+        // The two phones delete it when it ends; any member may delete one past its expireAt.
+        allow delete: if member(fid) && (request.auth.uid in [resource.data.from, resource.data.to]
+          || resource.data.expireAt < request.time);
       }
     }
   }

@@ -46,6 +46,8 @@ class DailyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val g = applicationContext.graph
         val s = g.settings.current()
+        // Mum's phone may run for weeks without restarting the app: clean up old Firebase records here too.
+        runCatching { g.firebase?.cleanUp(s.familyId) }
         if (!s.setupDone || !s.role.shares || !s.dailyCheck) return Result.success()
         val failed = Checks.run(applicationContext).filterNot { it.ok }
         if (failed.isNotEmpty()) {

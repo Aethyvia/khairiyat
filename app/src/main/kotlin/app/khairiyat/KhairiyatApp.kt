@@ -119,6 +119,7 @@ class AppGraph(private val app: Application) {
         // Keep the shared allowance count fresh while live.
         scope.launch {
             if (mode.state.value.isLive) runCatching { firebase?.refreshSharedUsage() }
+            runCatching { firebase?.cleanUp(settings.current().familyId) }
         }
     }
 

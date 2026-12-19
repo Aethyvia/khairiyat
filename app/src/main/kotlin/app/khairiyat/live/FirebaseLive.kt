@@ -46,7 +46,8 @@ class LiveUnavailableException(msg: String) : IOException(msg)
  *   families/{fid}/members/{uid}        name, phone
  *   families/{fid}/sessions/{sid}       one live session: who asked whom, status, latest position
  *
- * Positions are overwritten in place, never kept as a history.
+ * Positions are overwritten in place, never kept as a history. The free plan has no TTL policies,
+ * so the phones delete finished sessions and old link codes themselves (see [cleanUp]).
  */
 class FirebaseLive(private val quota: QuotaGuard) {
     private val db by lazy { FirebaseFirestore.getInstance() }
@@ -105,17 +106,43 @@ class FirebaseLive(private val quota: QuotaGuard) {
 
     /**
      * "Unlink and delete": removes this phone's name and number from the family and deletes its
-     * anonymous Firebase account. Live sessions expire by themselves (see expireAt). Texts keep working.
+     * anonymous Firebase account, with its link codes and sessions. Texts keep working.
      */
     suspend fun leaveFamily(familyId: String?) {
         val user = auth.currentUser ?: return
-        if (familyId != null) guard { family(familyId).collection("members").document(user.uid).delete() }
+        deleteMyCodes(user.uid) { true }
+        if (familyId != null) {
+            val sessions = family(familyId).collection("sessions")
+            for (field in listOf("from", "to")) deleteAll(guard { sessions.whereEqualTo(field, user.uid).get() }.documents)
+            guard { family(familyId).collection("members").document(user.uid).delete() }
+        }
         guard { user.delete() }
     }
+
+    /**
+     * The free plan has no TTL policies, so the phones clean up: this phone's expired link codes,
+     * and the family's sessions over a day old (left behind if a phone died mid-session).
+     */
+    suspend fun cleanUp(familyId: String?) {
+        val me = auth.currentUser?.uid ?: return // never signed in: nothing of ours to delete
+        val now = System.currentTimeMillis()
+        deleteMyCodes(me) { (it.getLong("expiresAt") ?: 0) < now }
+        if (familyId != null) {
+            deleteAll(guard { family(familyId).collection("sessions").whereLessThan("expireAt", Timestamp.now()).get() }.documents)
+        }
+    }
+
+    private suspend fun deleteMyCodes(me: String, which: (DocumentSnapshot) -> Boolean) =
+        deleteAll(guard { db.collection("pairCodes").whereEqualTo("memberId", me).get() }.documents.filter(which))
+
+    private suspend fun deleteAll(docs: List<DocumentSnapshot>) =
+        docs.forEach { runCatching { guard(5_000) { it.reference.delete() } } }
 
     /** On Mum's phone: makes a 6-digit code the other phone types in. */
     suspend fun createPairCode(familyId: String?, myName: String, myPhone: String): Pair<String, String> {
         val me = uid()
+        // A new code replaces any older one, so only one name-and-number record exists at a time.
+        runCatching { deleteMyCodes(me) { true } }
         val fid = familyId ?: db.collection("families").document().id
         guard { family(fid).set(mapOf("createdAt" to FieldValue.serverTimestamp()), SetOptions.merge()) }
         guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone)) }
@@ -124,7 +151,6 @@ class FirebaseLive(private val quota: QuotaGuard) {
             db.collection("pairCodes").document(code).set(mapOf(
                 "familyId" to fid, "memberId" to me, "name" to myName, "phone" to myPhone,
                 "expiresAt" to Instant.now().plusSeconds(15 * 60).toEpochMilli(),
-                // For a Firestore TTL policy on "expireAt": Firebase deletes the code by itself.
                 "expireAt" to expireIn(15 * 60),
             ))
         }
@@ -165,8 +191,8 @@ class FirebaseLive(private val quota: QuotaGuard) {
                 ref.set(mapOf(
                     "from" to me, "to" to person.liveMemberId, "status" to "requested",
                     "createdAt" to FieldValue.serverTimestamp(),
-                    // For a Firestore TTL policy on "expireAt": old sessions are deleted after a day.
-                    "expireAt" to expireIn(24 * 3600),
+                    // A session lasts 30 minutes; cleanUp deletes it after this if neither phone did.
+                    "expireAt" to expireIn(3600),
                 ))
             }
             // Book the whole session against the shared count up front.
@@ -180,7 +206,11 @@ class FirebaseLive(private val quota: QuotaGuard) {
                 .transformWhile { snap ->
                     val u = toUpdate(snap)
                     if (u != null) emit(u)
-                    u !is LiveUpdate.Ended && u !is LiveUpdate.MovedToTexts && u !is LiveUpdate.Paused
+                    val done = u is LiveUpdate.Ended || u is LiveUpdate.MovedToTexts || u is LiveUpdate.Paused
+                    // Mum's phone writes nothing after "ended", "texts" or "paused", so the record can go.
+                    // After our own "stopped" it may still be writing: it deletes the record itself.
+                    if (done && snap.getString("status") != "stopped") runCatching { guard(5_000) { snap.reference.delete() } }
+                    !done
                 }
         }
 
@@ -241,18 +271,24 @@ class FirebaseLive(private val quota: QuotaGuard) {
 
         private fun watch(sid: String) {
             watching.getOrPut(sid) {
-                ref(sid).addSnapshotListener { snap, _ -> if (snap?.getString("status") == "stopped") stopped += sid }
+                ref(sid).addSnapshotListener { snap, _ ->
+                    if (snap != null && (!snap.exists() || snap.getString("status") == "stopped")) stopped += sid
+                }
             }
         }
 
         override suspend fun publish(sessionId: String, fix: Fix, placeName: String?, endsAt: Instant) {
             watch(sessionId)
-            guard {
+            if (sessionId in stopped) return
+            try { guard {
                 ref(sessionId).update(mapOf(
                     "status" to "live", "lat" to fix.at.lat, "lng" to fix.at.lng, "acc" to fix.accuracyM.toDouble(),
                     "time" to fix.time.toEpochMilli(), "battery" to fix.batteryPct, "fresh" to fix.fresh,
                     "place" to placeName, "endsAt" to endsAt.toEpochMilli(),
                 ))
+            } } catch (e: FirebaseFirestoreException) {
+                // The record is gone (the asker stopped and it was cleaned up): stop quietly, no text.
+                if (e.code == FirebaseFirestoreException.Code.NOT_FOUND) stopped += sessionId else throw e
             }
         }
 
@@ -265,7 +301,13 @@ class FirebaseLive(private val quota: QuotaGuard) {
             close(sessionId)
         }
 
-        override suspend fun isStopped(sessionId: String) = sessionId in stopped
+        override suspend fun isStopped(sessionId: String): Boolean {
+            if (sessionId !in stopped) return false
+            // The asker stopped: we write nothing more, so delete the record.
+            runCatching { guard(5_000) { ref(sessionId).delete() } }
+            close(sessionId)
+            return true
+        }
 
         override suspend fun end(sessionId: String) {
             // Clear the position when the session ends: nothing is kept.
