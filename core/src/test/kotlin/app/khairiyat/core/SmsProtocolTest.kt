@@ -20,7 +20,6 @@ class SmsProtocolTest {
     fun requests() {
         for (t in listOf("Khairiyat: Location?", "Location", "  kahan? ", "کہاں", "خیریت: کہاں؟", "Khairiyat: Location? Live 30 min"))
             assertTrue(t, SmsProtocol.isRequest(t))
-        for (w in listOf("کتھے", "ڪٿي", "چیرته", "कहाँ", "কোথায়", "أين")) assertTrue(w, SmsProtocol.isRequest(w))
         assertFalse(SmsProtocol.isRequest("Where are you? lol"))
         assertFalse(SmsProtocol.isRequest("Khairiyat: Location is off"))
         assertTrue(SmsProtocol.isStop("Khairiyat: Stop") && SmsProtocol.isStop("stop"))

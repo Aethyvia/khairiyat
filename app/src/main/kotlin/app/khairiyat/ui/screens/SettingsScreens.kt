@@ -215,7 +215,7 @@ fun ReplyTextScreen(nav: NavController) {
             Text(sample, style = K.t.body1, color = K.c.navy)
             Text(stringResource(R.string.text_count, len.texts, len.used, len.perText * len.texts), style = K.t.small, color = K.c.muted)
         }
-        // Families mix languages: a son in English, Mum in Punjabi, Dadi in Urdu.
+        // Families mix languages: a son in English, Mum in Roman Urdu, Dadi in Urdu.
         ToggleRow(stringResource(R.string.match_asker), stringResource(R.string.match_asker_sub), s.matchAsker,
             { scope.launch { g.settings.update { it.copy(matchAsker = !it.matchAsker) } } })
         if (s.people.isNotEmpty()) {

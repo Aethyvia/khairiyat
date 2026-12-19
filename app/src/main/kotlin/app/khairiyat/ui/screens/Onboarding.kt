@@ -130,44 +130,44 @@ private fun Bullet(icon: androidx.compose.ui.graphics.vector.ImageVector, text: 
     }
 }
 
-/** A language: screens in its own script; texts can also go in English letters where [latinReply] exists. */
-data class LangChoice(val name: String, val english: String?, val tag: String, val reply: ReplyLanguage, val latinReply: ReplyLanguage? = null) {
+/** A language. [latinTag]/[latinReply]: the same language in English letters, for screens and texts. */
+data class LangChoice(
+    val name: String, val english: String?, val tag: String, val reply: ReplyLanguage,
+    val latinTag: String? = null, val latinReply: ReplyLanguage? = null,
+) {
     companion object {
+        // More languages come back once a native speaker has translated every screen.
         val all = listOf(
             LangChoice("English", null, "en", ReplyLanguage.ENGLISH),
-            LangChoice("اردو", "Urdu", "ur", ReplyLanguage.URDU, ReplyLanguage.ROMAN_URDU),
-            LangChoice("پنجابی", "Punjabi", "pa-Arab", ReplyLanguage.PUNJABI, ReplyLanguage.ROMAN_PUNJABI),
-            LangChoice("سنڌي", "Sindhi", "sd", ReplyLanguage.SINDHI, ReplyLanguage.ROMAN_SINDHI),
-            LangChoice("پښتو", "Pashto", "ps", ReplyLanguage.PASHTO, ReplyLanguage.ROMAN_PASHTO),
-            LangChoice("हिन्दी", "Hindi", "hi", ReplyLanguage.HINDI),
-            LangChoice("বাংলা", "Bengali", "bn", ReplyLanguage.BENGALI),
-            LangChoice("العربية", "Arabic", "ar", ReplyLanguage.ARABIC),
+            LangChoice("اردو", "Urdu", "ur", ReplyLanguage.URDU, "ur-Latn", ReplyLanguage.ROMAN_URDU),
         )
 
-        /** The screen language saved as [tag]; older "ur-Latn" style tags count as their language. */
-        fun of(tag: String) = all.firstOrNull { it.tag == tag } ?: all.firstOrNull { it.tag.substringBefore('-') == tag.substringBefore('-') } ?: all[0]
+        /** The language saved as [tag] ("ur-Latn" is Urdu); a removed language counts as English. */
+        fun of(tag: String) = all.firstOrNull { it.tag == tag || it.latinTag == tag } ?: all[0]
 
         /** The language a reply language belongs to, in its script or in English letters. */
         fun forReply(r: ReplyLanguage) = all.firstOrNull { it.reply == r || it.latinReply == r } ?: all[0]
 
-        /** "پنجابی, English letters" rather than a separate "Roman Punjabi". */
+        /** "اردو, English letters" rather than a separate "Roman Urdu". */
         fun replyLabel(r: ReplyLanguage, lettersWord: String) = forReply(r).let { if (r == it.latinReply) "${it.name}, $lettersWord" else it.name }
     }
 }
 
-/** 1.3 Language and text size, first, so everything after is readable. Also Settings > Language. */
+/** 1.3 Language, first, so everything after is readable. Also Settings > Language. */
 @Composable
 fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
     val g = LocalContext.current.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val current = LangChoice.of(s.language)
-    fun apply(c: LangChoice) {
-        if (c == current) return
+    val letters = current.latinTag != null && s.language == current.latinTag
+    // Screens and texts both follow; texts can still be changed alone in Settings > Reply text.
+    fun apply(c: LangChoice, latin: Boolean) {
+        val tag = if (latin && c.latinTag != null) c.latinTag else c.tag
+        if (tag == s.language) return
         scope.launch {
-            // Texts follow the new language too; English letters for texts are in Settings > Reply text.
-            g.settings.update { it.copy(language = c.tag, replyLanguage = c.reply) }
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(c.tag))
+            g.settings.update { it.copy(language = tag, replyLanguage = if (latin && c.latinReply != null) c.latinReply else c.reply) }
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
         }
     }
     val title = stringResource(if (inSettings) R.string.language else R.string.lang_title)
@@ -187,7 +187,7 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (on) K.c.navy else K.c.white),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable { apply(c) }.padding(horizontal = 14.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable { apply(c, false) }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) K.c.yellow else K.c.lilac), contentAlignment = Alignment.Center) {
@@ -199,9 +199,10 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
                 }
             }
         }
-        ToggleRow(stringResource(R.string.bigger_text), stringResource(R.string.change_later), s.access.textSize == 2, {
-            scope.launch { g.settings.update { it.copy(access = it.access.copy(textSize = if (it.access.textSize == 2) 1 else 2)) } }
-        }, icon = KIcons.TextSize)
+        if (current.latinTag != null) {
+            ToggleRow(stringResource(R.string.english_letters), stringResource(R.string.english_letters_all), letters, { apply(current, !letters) })
+        }
+        Text(stringResource(R.string.more_languages), style = K.t.body1, color = K.c.navy)
     }
 }
 

@@ -35,7 +35,7 @@ MADE FOR EVERY AGE
 • Daily self-check that tells a family helper if something needs fixing.
 
 YOUR FAMILY'S LANGUAGES
-English, Urdu, Punjabi, Sindhi, Pashto, Hindi, Bengali and Arabic. Each person reads texts in their own language, and Urdu, Punjabi, Sindhi and Pashto texts can go in English letters to fit in one text.
+English and Urdu, and Urdu in English letters. Each person reads texts in their own language. More languages are coming.
 
 PRIVATE BY DESIGN
 No ads. No analytics. No accounts. No server: nothing is sent to us. Your list of people and places stays on your phone.

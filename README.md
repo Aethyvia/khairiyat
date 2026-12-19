@@ -18,16 +18,16 @@ Some networks drop data SMS. Two checks, so following still works:
 
 ## Languages
 
-There are eight: English, Urdu, Punjabi (Shahmukhi), Sindhi, Pashto, Hindi, Bengali and Arabic. They cover the app screens (per-app language, Android 13+ settings too) and the SMS texts. Settings → Reply text has an "English letters" switch for Urdu, Punjabi, Sindhi and Pashto texts (one text instead of two).
+There are two for now, English and Urdu, and Urdu can be shown in English letters (Roman Urdu). One "English letters" switch on the Language screen changes the screens and texts; Settings → Reply text can set the texts on their own. More come back once a native speaker has translated every screen.
 
 People in one family can each use a different language:
 
 - Each phone sends its request in its own language ("Khairiyat: Location?", "خیریت: کہاں؟").
 - Mum's phone replies in the language it was asked in. It also remembers that language per person, so Help, "I've reached" and low-battery texts reach each person in their language.
-- Every phone reads texts in any language and shows them in its own. A son on English and a mother on Punjabi each see their own language.
+- Every phone reads texts in any language and shows them in its own. A son on English and a mother on Urdu each see their own language.
 - Settings → Reply text has a switch to turn this off ("Reply in each person's own language"), so every reply uses one fixed language.
 
-UI text lives in `tools/strings_core.py` (English and Urdu, complete) and `tools/strings_more.py` (the other six: everyday screens and alerts). Setup screens fall back to Urdu for Punjabi, Sindhi and Pashto, and to English for Hindi, Bengali and Arabic. Regenerate the files with `python3 tools/make_strings.py`. **Have native speakers review the six extra languages and the SMS phrasebook (`core/.../sms/Phrasebook.kt`) before release.**
+UI text lives in `tools/strings_core.py` (English, Urdu, Roman Urdu). Regenerate the files with `python3 tools/make_strings.py`. **Have a native speaker review Urdu and the SMS phrasebook (`core/.../sms/Phrasebook.kt`) before release.**
 
 ## Build
 

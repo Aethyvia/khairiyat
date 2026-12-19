@@ -238,9 +238,9 @@ class Speaker private constructor(context: Context) : TextToSpeech.OnInitListene
     override fun onInit(status: Int) {
         ready = status == TextToSpeech.SUCCESS
         if (ready) {
-            // Punjabi (Shahmukhi) is read with the Urdu voice if the phone has no Punjabi voice.
+            // Roman Urdu is read with the Urdu voice.
             val wants = when (lang) {
-                "pa-Arab" -> listOf(Locale.forLanguageTag("pa-Arab-PK"), Locale("ur", "PK"))
+                "ur-Latn" -> listOf(Locale("ur", "PK"))
                 else -> listOf(Locale.forLanguageTag(lang))
             }
             val ok = wants.any { tts.setLanguage(it) >= TextToSpeech.LANG_AVAILABLE }

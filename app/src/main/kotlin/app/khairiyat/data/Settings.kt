@@ -39,7 +39,7 @@ data class Accessibility(
 
 data class AppSettings(
     val setupDone: Boolean = false,
-    val language: String = "en",            // en, ur, pa-Arab, sd, ps, hi, bn, ar
+    val language: String = "en",            // en, ur, ur-Latn (Urdu in English letters)
     val role: Role = Role.SHARE,
     val myName: String = "",
     /** Who can ask this phone (Mum's side), or whom this phone asks (your side). */

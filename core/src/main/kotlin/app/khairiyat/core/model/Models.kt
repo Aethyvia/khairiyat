@@ -25,7 +25,7 @@ data class Person(
     val canAsk: Boolean = true,
     /**
      * The language this person's own phone uses, learned from their requests. Texts to them are
-     * written in it, so a son set to English and a mother set to Punjabi each read their own.
+     * written in it, so a son set to English and a mother set to Urdu each read their own.
      */
     val language: ReplyLanguage? = null,
     val findable: Boolean = false,
@@ -47,17 +47,8 @@ data class SavedPlace(
 enum class ReplyLanguage(val tag: String, val nativeName: String, val latin: Boolean) {
     ROMAN_URDU("ur-Latn", "Roman Urdu", true),
     ENGLISH("en", "English", true),
-    URDU("ur", "اردو", false),
-    PUNJABI("pa-Arab", "پنجابی", false),
-    SINDHI("sd", "سنڌي", false),
-    PASHTO("ps", "پښتو", false),
-    HINDI("hi", "हिन्दी", false),
-    BENGALI("bn", "বাংলা", false),
-    ARABIC("ar", "العربية", false),
-    // The same languages in English letters, for texts. Screens stay in their own script.
-    ROMAN_PUNJABI("pa-Latn", "Roman Punjabi", true),
-    ROMAN_SINDHI("sd-Latn", "Roman Sindhi", true),
-    ROMAN_PASHTO("ps-Latn", "Roman Pashto", true);
+    URDU("ur", "اردو", false);
+
 }
 
 object Phones {

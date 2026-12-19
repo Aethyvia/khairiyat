@@ -20,7 +20,7 @@ import java.util.Locale
  *             (the #20m is how close the reading is; Google Maps ignores it)
  *
  * The words come from [Phrasebook]. A phone reads replies in every language, whatever its own setting,
- * so Mum can reply in Punjabi to a son whose phone is set to English.
+ * so Mum can reply in Urdu to a son whose phone is set to English.
  */
 object SmsProtocol {
     private const val LINK = "maps.google.com/?q="

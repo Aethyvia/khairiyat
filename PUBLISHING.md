@@ -63,12 +63,13 @@ Everything goes by SMS from the users' own SIMs, so they need a message package 
 
 ---
 
-## 5. Translations (in parallel, a native speaker per language)
+## 5. Translations
 
 Ask a native speaker to read:
 - `core/src/main/kotlin/app/khairiyat/core/sms/Phrasebook.kt`: the SMS wording. **Most important**, because it's what family members receive.
-- `tools/strings_more.py`: Punjabi, Sindhi, Pashto, Hindi, Bengali and Arabic screens.
-- `tools/strings_core.py`: Urdu (the third column, Roman Urdu, is not used on screens).
+- `tools/strings_core.py`: Urdu and Roman Urdu screens.
+
+To add a language later: a complete column in `strings_core.py`, an entry in `Phrasebook.kt` and `ReplyLanguage`, and one line in `LangChoice.all`.
 
 After edits, run `python3 tools/make_strings.py` and `./gradlew -PcoreOnly :core:test`.
 

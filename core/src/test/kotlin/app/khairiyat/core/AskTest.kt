@@ -220,14 +220,14 @@ class AskTest {
         assertTrue((tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply).tooManyAsks)
     }
 
-    /** Kids on English, Mum on Punjabi, Dadi on Urdu: everyone reads their own language. */
+    /** Kids on English, Mum on Roman Urdu, Dadi on Urdu: everyone reads their own language. */
     @Test
     fun eachPersonGetsTheirOwnLanguage() = runTest {
         val now = clock()
         val dadi = Person("dadi", "Dadi", "+923005556666")
         var people = listOf(noor, dadi)
         var match = true
-        val settings = { ResponderSettings("Mum", people, emptyList(), null, ReplyLanguage.PUNJABI, ZoneId.of("Asia/Karachi"), matchAsker = match) }
+        val settings = { ResponderSettings("Mum", people, emptyList(), null, ReplyLanguage.ROMAN_URDU, ZoneId.of("Asia/Karachi"), matchAsker = match) }
         val loc = object : LocationSource {
             override suspend fun current(timeout: Duration) = Fix(mumPos, 15f, now(), 64)
             override suspend fun lastKnown() = null
@@ -247,7 +247,7 @@ class AskTest {
         people = listOf(noor.copy(language = ReplyLanguage.ENGLISH), dadi)
         val s = settings()
         assertEquals(ReplyLanguage.ENGLISH, s.languageFor(s.people[0]))
-        assertEquals(ReplyLanguage.PUNJABI, s.languageFor(dadi))
+        assertEquals(ReplyLanguage.ROMAN_URDU, s.languageFor(dadi))
 
         // Every request word in every language is understood, and matched.
         for (lang in ReplyLanguage.entries) {
@@ -264,8 +264,8 @@ class AskTest {
 
         match = false
         val fixed = tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply
-        assertEquals(tr.answer(settings(), ReplyLanguage.PUNJABI), fixed.body)
-        assertTrue(fixed.body.startsWith(Phrasebook.of(ReplyLanguage.PUNJABI).prefix))
+        assertEquals(tr.answer(settings(), ReplyLanguage.ROMAN_URDU), fixed.body)
+        assertTrue(fixed.body.startsWith(Phrasebook.of(ReplyLanguage.ROMAN_URDU).prefix))
     }
 
     @Test
