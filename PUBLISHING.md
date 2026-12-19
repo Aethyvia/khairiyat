@@ -28,7 +28,7 @@ For a build server, set environment variables instead of files: `KHAIRIYAT_STORE
    - *Personal* account: before going public, you must run a **closed test with at least 12 testers for 14 days in a row**. Line up family and friends now.
    - *Organisation* account: needs a D-U-N-S number, but skips the 12-tester rule.
 
-The app has no server, no Firebase and no Google Maps key, so there is nothing else to sign up for. The old Firebase project (khairiyat-e5722) is no longer used. You can delete it in the Firebase console (Project settings → Delete project), or leave it: it costs nothing.
+The app has no server, no Firebase and no Google Maps key, so there is nothing else to sign up for. The old Firebase and Google Cloud projects have been deleted.
 
 ---
 
