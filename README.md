@@ -40,4 +40,4 @@ Testing on two emulators: `python3 tools/emu_relay.py` passes texts and calls be
 
 ## Publishing
 
-Everything left to do, step by step, is in **[PUBLISHING.md](PUBLISHING.md)**. The store texts and the answers for Play's forms are in `store/`. The privacy policy pages are in `docs/`, served by GitHub Pages at `https://alymurtza.github.io/khairiyat/` and bundled into the app (Settings → Privacy policy).
+Everything left to do, step by step, is in **[PUBLISHING.md](PUBLISHING.md)**. The store texts and the answers for Play's forms are in `store/`. The privacy policy pages are in `docs/`, served by GitHub Pages at `https://aethyvia.github.io/khairiyat/` and bundled into the app (Settings → Privacy policy).

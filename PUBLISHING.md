@@ -50,9 +50,9 @@ Back up the `.jks` file and both passwords **now** (see the table above). In Pla
 Play needs a public privacy policy URL. The pages are in this repository's `docs/` folder (`index.html`, `privacy.html`, `delete.html`), filled in with Aethyvia, help@aethyvia.com and 19 December 2026. The app shows the same `privacy.html` under Settings → Privacy policy, so the two never differ.
 
 They are served by **GitHub Pages** from this repository, once it is public:
-1. Make the repository public: github.com/alymurtza/khairiyat → Settings → General → Danger Zone → Change visibility → Public.
+1. Make the repository public: github.com/aethyvia/khairiyat → Settings → General → Danger Zone → Change visibility → Public.
 2. Settings → Pages → Source: "Deploy from a branch", branch `main`, folder `/docs` (already set). Save.
-3. After a minute the pages are at `https://alymurtza.github.io/khairiyat/privacy.html` and `https://alymurtza.github.io/khairiyat/delete.html`.
+3. After a minute the pages are at `https://aethyvia.github.io/khairiyat/privacy.html` and `https://aethyvia.github.io/khairiyat/delete.html`.
 4. Put the privacy URL in Play Console (App content → Privacy policy).
 
 ---

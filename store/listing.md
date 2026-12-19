@@ -46,6 +46,6 @@ Uses your text messages: a message package is needed. Normal SMS charges from yo
 **Category:** Lifestyle (or Parenting)
 **Tags:** family locator, safety
 **Contact email:** help@aethyvia.com
-**Privacy policy:** https://alymurtza.github.io/khairiyat/privacy.html
+**Privacy policy:** https://aethyvia.github.io/khairiyat/privacy.html
 
 **Graphics:** `store/icon-512.png` (icon) and `store/feature-graphic-1024x500.png` (feature graphic). Phone screenshots: `store/screenshots/01-welcome.png` to `08-accessibility.png` (Welcome, Mum's home, Find my family, Asking, the reply, Following, Pause, Accessibility).
