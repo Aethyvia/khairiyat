@@ -197,10 +197,14 @@ fun ReplyTextScreen(nav: NavController) {
     KScreen {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
-        Text(stringResource(R.string.send_from), style = K.t.h2, color = K.c.navy)
-        ChoiceCard(stringResource(R.string.phone_default_sim), null, s.simId < 0, { scope.launch { g.settings.update { it.copy(simId = -1) } } })
-        sims.forEach { sim ->
-            ChoiceCard(sim.label, null, s.simId == sim.id, { scope.launch { g.settings.update { it.copy(simId = sim.id) } } })
+        // Only a phone with two SIMs has a choice. Until one is picked, the phone's usual texting SIM is shown as picked.
+        if (sims.size > 1) {
+            Text(stringResource(R.string.send_from), style = K.t.h2, color = K.c.navy)
+            val usual = android.telephony.SubscriptionManager.getDefaultSmsSubscriptionId()
+            sims.forEach { sim ->
+                ChoiceCard(stringResource(R.string.sim_n, sim.slot), null, s.simId == sim.id || (s.simId < 0 && sim.id == usual),
+                    { scope.launch { g.settings.update { it.copy(simId = sim.id) } } })
+            }
         }
         Text(stringResource(R.string.write_in), style = K.t.h2, color = K.c.navy)
         Text(stringResource(R.string.write_in_sub), style = K.t.small, color = K.c.muted)

@@ -258,7 +258,7 @@
     <string name="simple_home">سادہ ہوم اسکرین</string>
     <string name="simple_home_sub">صرف دو بڑے بٹن</string>
     <string name="send_from">جواب یہاں سے بھیجیں</string>
-    <string name="phone_default_sim">فون کی معمول کی سم</string>
+    <string name="sim_n">سم %1$d</string>
     <string name="write_in">جواب اس زبان میں</string>
     <string name="write_in_sub">آپ کی اپنی درخواست کے لیے، اور ان کے لیے جن سے ابھی پیغام نہیں آیا۔</string>
     <string name="match_asker">ہر ایک کو اس کی اپنی زبان میں جواب</string>

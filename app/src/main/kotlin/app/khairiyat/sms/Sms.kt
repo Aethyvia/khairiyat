@@ -170,11 +170,11 @@ class AndroidTextChannel(
         inbox.follow.filter { (from, _) -> Phones.same(from, person.phone) }.map { it.second }
 }
 
-/** The SIMs in the phone, for "Send replies from". */
-data class Sim(val id: Int, val label: String)
+/** A SIM in the phone, for "Send from": shown as SIM 1 or SIM 2 by its slot. */
+data class Sim(val id: Int, val slot: Int)
 
 fun listSims(context: Context): List<Sim> = runCatching {
     val sm = context.getSystemService(SubscriptionManager::class.java)
     @Suppress("MissingPermission")
-    sm.activeSubscriptionInfoList.orEmpty().map { Sim(it.subscriptionId, "SIM ${it.simSlotIndex + 1} · ${it.displayName}") }
+    sm.activeSubscriptionInfoList.orEmpty().map { Sim(it.subscriptionId, it.simSlotIndex + 1) }.sortedBy { it.slot }
 }.getOrDefault(emptyList())

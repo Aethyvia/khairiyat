@@ -266,7 +266,7 @@ S = {
 "simple_home": ("Simple home screen", "سادہ ہوم اسکرین", "Saada home screen"),
 "simple_home_sub": ("Only the two big buttons", "صرف دو بڑے بٹن", "Sirf do bare button"),
 "send_from": ("Send replies from", "جواب یہاں سے بھیجیں", "Jawab yahan se bhejein"),
-"phone_default_sim": ("The phone's usual SIM", "فون کی معمول کی سم", "Phone ki maamool ki SIM"),
+"sim_n": ("SIM %1$d", "سم %1$d", "SIM %1$d"),
 "write_in": ("Write replies in", "جواب اس زبان میں", "Jawab is zabaan mein"),
 "write_in_sub": ("Used for your own requests, and for people you haven't heard from yet.", "آپ کی اپنی درخواست کے لیے، اور ان کے لیے جن سے ابھی پیغام نہیں آیا۔", "Aap ki apni request ke liye, aur un ke liye jin se abhi message nahi aaya."),
 "match_asker": ("Reply in each person's own language", "ہر ایک کو اس کی اپنی زبان میں جواب", "Har aik ko us ki apni zabaan mein jawab"),

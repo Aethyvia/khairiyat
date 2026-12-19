@@ -258,7 +258,7 @@
     <string name="simple_home">Saada home screen</string>
     <string name="simple_home_sub">Sirf do bare button</string>
     <string name="send_from">Jawab yahan se bhejein</string>
-    <string name="phone_default_sim">Phone ki maamool ki SIM</string>
+    <string name="sim_n">SIM %1$d</string>
     <string name="write_in">Jawab is zabaan mein</string>
     <string name="write_in_sub">Aap ki apni request ke liye, aur un ke liye jin se abhi message nahi aaya.</string>
     <string name="match_asker">Har aik ko us ki apni zabaan mein jawab</string>

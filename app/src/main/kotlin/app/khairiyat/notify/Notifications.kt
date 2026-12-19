@@ -165,11 +165,7 @@ object Notifications {
         val detail = listOfNotNull(reply.placeName, reply.timeText, reply.batteryPct?.let { c.getString(R.string.battery_x, it) }).joinToString(" · ")
         // One per person, updated in place, so updates by text don't stack up or buzz each minute.
         val n = base(c, CH_ALERTS, title, detail).setOnlyAlertOnce(true).setContentIntent(open(c, "answer/${who.id}", 80 + who.id.hashCode()))
-        reply.at?.let { at ->
-            val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${at.lat},${at.lng}?q=${at.lat},${at.lng}(${Uri.encode(who.name)})"))
-            n.addAction(0, c.getString(R.string.open_maps), PendingIntent.getActivity(c, 81 + who.id.hashCode() % 1000, geo,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        }
+        maps(c, who, reply)?.let { n.addAction(0, c.getString(R.string.open_maps), it) }
         n.addAction(0, c.getString(R.string.call), dial(c, who.phone, 82))
         post(c, 600 + who.id.hashCode() % 1000, n.build())
     }
@@ -183,9 +179,16 @@ object Notifications {
         }
         // Shown in this phone's language, whatever language the text arrived in.
         val detail = listOfNotNull(reply.timeText, reply.batteryPct?.let { c.getString(R.string.battery_x, it) }).joinToString(" · ")
-        post(c, 500 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, detail)
-            .setContentIntent(open(c, "home", 70))
-            .addAction(0, c.getString(R.string.call), dial(c, who.phone, 71)).build())
+        val n = base(c, CH_ALERTS, text, detail)
+            .setContentIntent(open(c, if (reply.at != null) "answer/${who.id}" else "home", 90 + who.id.hashCode()))
+        maps(c, who, reply)?.let { n.addAction(0, c.getString(R.string.open_maps), it) }
+        post(c, 500 + who.id.hashCode() % 1000, n.addAction(0, c.getString(R.string.call), dial(c, who.phone, 71)).build())
+    }
+
+    /** Opens the map app at their pin, named after them. */
+    private fun maps(c: Context, who: Person, reply: SmsProtocol.Reply): PendingIntent? = reply.at?.let { at ->
+        val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${at.lat},${at.lng}?q=${at.lat},${at.lng}(${Uri.encode(who.name)})"))
+        PendingIntent.getActivity(c, 81, geo, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     /** "Ali", "Ali and Sana", or "Ali, Sana and 3 more": never a long list of names. */

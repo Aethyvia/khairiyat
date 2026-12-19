@@ -45,12 +45,14 @@ class MumWidget : AppWidgetProvider() {
     }
 }
 
-/** Your widget: where the first person was last heard from, and Ask again. */
+/** Your widget: whoever answered last, where they were, and Ask again. */
 class AskerWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         val g = c.graph
-        val p = g.settings.flow.value.finds.firstOrNull()
-        val heard = p?.let { g.inbox.last.value[it.id] }
+        val last = g.inbox.last.value
+        val finds = g.settings.flow.value.finds
+        val p = finds.maxByOrNull { last[it.id]?.time ?: java.time.Instant.MIN }
+        val heard = p?.let { last[it.id] }
         ids.forEach { id ->
             val v = RemoteViews(c.packageName, R.layout.widget_you)
             v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.app_name))
@@ -58,6 +60,8 @@ class AskerWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.w_ago, heard?.let { DateUtils.getRelativeTimeSpanString(it.time.toEpochMilli()) } ?: "")
             if (p != null) v.setOnClickPendingIntent(R.id.w_ask, Widgets.open(c, "ask/${p.id}", 910))
             v.setOnClickPendingIntent(R.id.w_name, Widgets.open(c, "home", 911))
+            v.setOnClickPendingIntent(R.id.w_place, Widgets.open(c, if (p != null && heard?.at != null) "answer/${p.id}" else "home", 912))
+            v.setOnClickPendingIntent(R.id.w_ago, Widgets.open(c, if (p != null && heard?.at != null) "answer/${p.id}" else "home", 912))
             m.updateAppWidget(id, v)
         }
     }

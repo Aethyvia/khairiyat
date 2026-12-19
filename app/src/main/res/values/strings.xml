@@ -258,7 +258,7 @@
     <string name="simple_home">Simple home screen</string>
     <string name="simple_home_sub">Only the two big buttons</string>
     <string name="send_from">Send replies from</string>
-    <string name="phone_default_sim">The phone\'s usual SIM</string>
+    <string name="sim_n">SIM %1$d</string>
     <string name="write_in">Write replies in</string>
     <string name="write_in_sub">Used for your own requests, and for people you haven\'t heard from yet.</string>
     <string name="match_asker">Reply in each person\'s own language</string>
