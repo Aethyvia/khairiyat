@@ -152,7 +152,7 @@ Until the products exist, the Support screen says gifts work when installed from
 
 Google's policy clearly allows **sending** SMS for physical safety and emergency alerts. It's less clear whether it allows **reading** incoming SMS, which Mum's phone needs to answer automatically. If that part is rejected, the options are:
 
-1. **Appeal with more detail:** a clearer video, and evidence that your users lack mobile data.
+1. **Appeal with more detail:** a clearer video, and evidence that your users can't use location-sharing apps or lack mobile data.
 2. **Change the app so the asker needs no SMS permission.** I can make the asking phone open the normal messaging app with the request filled in. Then only Mum's phone needs SMS permission.
 3. **Publish outside Play:** a direct APK download from your website, or other app stores (e.g. Samsung Galaxy Store, Huawei AppGallery). The same code works with no changes.
 

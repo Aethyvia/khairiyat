@@ -41,7 +41,7 @@ S = {
 
 # Welcome and setup
 "welcome_title_texts": ("Know your family is okay, with one text.", "ایک پیغام سے جانیں کہ گھر والے خیریت سے ہیں۔", "Ek message se janein ke ghar wale khairiyat se hain."),
-"feat_no_internet": ("No internet needed", "انٹرنیٹ کی ضرورت نہیں", "Internet ki zaroorat nahi"),
+"feat_no_internet": ("Nothing to learn, no internet needed", "کچھ سیکھنے کی ضرورت نہیں، انٹرنیٹ بھی نہیں", "Kuch seekhne ki zaroorat nahi, internet bhi nahi"),
 "feat_mum_knows": ("Mum always knows", "امی کو ہمیشہ پتا ہوتا ہے", "Ammi ko hamesha pata hota hai"),
 "welcome_note": ("Takes about 5 minutes. Do it together with Mum.", "تقریباً 5 منٹ۔ امی کے ساتھ مل کر کریں۔", "Taqreeban 5 minute. Ammi ke saath mil kar karein."),
 "lang_title": ("Find your family with one text", "ایک پیغام سے گھر والوں کو ڈھونڈیں", "Ek message se ghar walon ko dhoondein"),

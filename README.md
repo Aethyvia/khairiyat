@@ -2,7 +2,7 @@
 
 Family safety by text, for Android (Kotlin, Jetpack Compose). Built from the "Khairiyat app design" artifact.
 
-Everything goes by SMS between the family's own phones. No server, no accounts, no internet needed, nothing to pay for or maintain. Users need a message package.
+For families where not everyone knows how to share a location: their phone answers on its own. Everything goes by SMS between the family's own phones. No server, no accounts, no internet needed, nothing to pay for or maintain. Users need a message package.
 
 - **Ask once.** "Khairiyat: Location?" by SMS; Mum's phone texts back her place, time, battery and a map link. Only people on her list get an answer.
 - **Follow for 30 minutes** (driving to pick her up). The request ends in " Live 30 min". After the first reply, Mum's phone sends her position about once a minute while she moves (every 5 minutes while still) as **silent data SMS** to the app's port 6747 (`core/.../sms/Follow.kt`). They never show in the Messages app.

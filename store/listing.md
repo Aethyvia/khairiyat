@@ -3,16 +3,17 @@
 **App name** (30 max): Khairiyat: Family Safety
 
 **Short description** (80 max):
-Find your family with one text. Works with no internet. They choose who can ask.
+Find family with one text. Nothing to learn, no internet needed.
 
 **Full description:**
 
-Khairiyat helps families know everyone is okay, even with no internet.
+Khairiyat keeps your loved ones safe without anyone needing to know how to share a location, and without depending on the internet.
 
 Ask where someone is, and their phone texts back their place, the time and their battery. It's an ordinary text message, so it works on any signal, with no data and no account.
 
 ONE TEXT, ONE ANSWER
 • Ask with one tap and get back their place, the time and their battery, with a map link.
+• Nothing for them to learn: their phone answers on its own.
 • Works on cheap phones, old phones and phones with no internet.
 
 FOLLOW FOR 30 MINUTES
