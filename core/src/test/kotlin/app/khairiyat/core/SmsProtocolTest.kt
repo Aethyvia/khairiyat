@@ -8,6 +8,7 @@ import app.khairiyat.core.model.SavedPlace
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.core.sms.SmsProtocol.Kind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,5 +99,19 @@ class SmsProtocolTest {
         val street = SavedPlace("s", "Our street", nani, 300.0)
         assertEquals("Home", Geo.matchPlace(LatLng(31.52045, 74.35175), listOf(street, home))!!.name)
         assertTrue(Phones.same("+92 300 1234567", "0300-1234567"))
+    }
+
+    @Test
+    fun locationOffIsToldApartFromNoSignal() {
+        for (lang in ReplyLanguage.entries) {
+            val off = SmsProtocol.parse(SmsProtocol.lastKnown(lang, "Clinic", "8:22 pm", 58, nani, 120f, locationOff = true))!!
+            assertEquals(lang.name, Kind.LAST_KNOWN, off.kind)
+            assertTrue(lang.name, off.locationOff)
+            assertEquals(lang.name, "Clinic", off.placeName)
+            assertFalse(lang.name, SmsProtocol.parse(SmsProtocol.lastKnown(lang, "Clinic", "8:22 pm", 58, nani, 120f))!!.locationOff)
+            val none = SmsProtocol.parse(SmsProtocol.noPlace(lang, true))!!
+            assertEquals(lang.name, Kind.LAST_KNOWN, none.kind)
+            assertTrue(lang.name, none.locationOff)
+        }
     }
 }

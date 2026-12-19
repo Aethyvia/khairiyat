@@ -27,6 +27,8 @@ import java.time.Instant
 class AndroidLocationSource(private val context: Context) : LocationSource {
     private val client = LocationServices.getFusedLocationProviderClient(context)
 
+    override fun enabled() = LocationSwitch.isOn(context)
+
     @SuppressLint("MissingPermission")
     override suspend fun current(timeout: Duration): Fix? = runCatching {
         val cts = CancellationTokenSource()

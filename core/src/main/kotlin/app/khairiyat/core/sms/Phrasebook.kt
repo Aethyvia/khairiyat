@@ -21,6 +21,7 @@ data class Phrases(
     val atPrefix: String = "",
     val battery: String,          // "Battery %d%%"
     val noGps: String,            // "No GPS now"
+    val locationOff: String,      // "Location is off": the phone's location switch, not just no signal
     val lastSeen: String,         // "Last seen %1$s at %2$s" or with no place "Last seen %1$s"
     val lastSeenPlace: String,
     val notSharing: String,
@@ -44,7 +45,7 @@ object Phrasebook {
 
     val all: Map<ReplyLanguage, Phrases> = mapOf(
         ReplyLanguage.ENGLISH to Phrases(
-            prefix = "Khairiyat:", stop = ".", atPrefix = "At ", battery = "Battery %d%%", noGps = "No GPS now",
+            prefix = "Khairiyat:", stop = ".", atPrefix = "At ", battery = "Battery %d%%", noGps = "No GPS now", locationOff = "Location is off",
             lastSeen = "Last seen %1\$s", lastSeenPlace = "Last seen %1\$s at %2\$s",
             notSharing = "Not sharing right now", backAt = "Back at %s", help = "HELP!", comeGetMe = "Come and get me",
             reached = "Reached", batteryLow = "Battery low (%d%%)", comingTail = " is coming",
@@ -55,7 +56,7 @@ object Phrasebook {
             rightHere = "right here", whereWords = listOf("location", "loc", "where", "kothay", "kothai", "wein", "wain", "ayna"),
         ),
         ReplyLanguage.ROMAN_URDU to Phrases(
-            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nahi",
+            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nahi", locationOff = "Location band hai",
             lastSeen = "Akhri baar %1\$s", lastSeenPlace = "Akhri baar %1\$s %2\$s",
             notSharing = "Abhi share nahi", backAt = "%s tak wapas", help = "MADAD!", comeGetMe = "Mujhe lene aao",
             reached = "Pahunch gaye", batteryLow = "Battery kam (%d%%)", comingTail = " aa rahe hain",
@@ -65,7 +66,7 @@ object Phrasebook {
             rightHere = "bilkul paas", whereWords = listOf("kahan", "kahaan", "kidhar"),
         ),
         ReplyLanguage.URDU to Phrases(
-            prefix = "خیریت:", stop = "۔", battery = "بیٹری %d%%", noGps = "جی پی ایس نہیں",
+            prefix = "خیریت:", stop = "۔", battery = "بیٹری %d%%", noGps = "جی پی ایس نہیں", locationOff = "لوکیشن بند ہے",
             lastSeen = "آخری بار %1\$s", lastSeenPlace = "آخری بار %1\$s %2\$s",
             notSharing = "ابھی شیئر نہیں", backAt = "%s تک واپس", help = "مدد!", comeGetMe = "مجھے لینے آؤ",
             reached = "پہنچ گئے", batteryLow = "بیٹری کم (%d%%)", comingTail = " آ رہے ہیں",
@@ -74,7 +75,7 @@ object Phrasebook {
             compass = urduCompass, rightHere = "بالکل پاس", whereWords = listOf("کہاں", "کدھر"),
         ),
         ReplyLanguage.PUNJABI to Phrases(
-            prefix = "خیریت:", stop = "۔", battery = "بیٹری %d%%", noGps = "جی پی ایس نئیں",
+            prefix = "خیریت:", stop = "۔", battery = "بیٹری %d%%", noGps = "جی پی ایس نئیں", locationOff = "لوکیشن بند اے",
             lastSeen = "آخری وار %1\$s", lastSeenPlace = "آخری وار %1\$s %2\$s",
             notSharing = "ہنے شیئر نئیں", backAt = "%s تک واپس", help = "مدد!", comeGetMe = "مینوں لین آؤ",
             reached = "اپڑ گئے", batteryLow = "بیٹری گھٹ (%d%%)", comingTail = " آ رہے نیں",
@@ -83,7 +84,7 @@ object Phrasebook {
             compass = urduCompass, rightHere = "بالکل کول", whereWords = listOf("کتھے"),
         ),
         ReplyLanguage.SINDHI to Phrases(
-            prefix = "خیریت:", stop = "۔", battery = "بيٽري %d%%", noGps = "جي پي ايس ناهي",
+            prefix = "خیریت:", stop = "۔", battery = "بيٽري %d%%", noGps = "جي پي ايس ناهي", locationOff = "لوڪيشن بند آهي",
             lastSeen = "آخري ڀيرو %1\$s", lastSeenPlace = "آخري ڀيرو %1\$s %2\$s",
             notSharing = "هن وقت شيئر ناهي", backAt = "%s تائين واپس", help = "مدد!", comeGetMe = "مونکي وٺڻ اچو",
             reached = "پهچي ويا", batteryLow = "بيٽري گهٽ (%d%%)", comingTail = " اچي رهيا آهن",
@@ -93,7 +94,7 @@ object Phrasebook {
             rightHere = "بلڪل ويجهو", whereWords = listOf("ڪٿي", "کٿي"),
         ),
         ReplyLanguage.PASHTO to Phrases(
-            prefix = "خیریت:", stop = ".", battery = "بیټرۍ %d%%", noGps = "جي پي ایس نشته",
+            prefix = "خیریت:", stop = ".", battery = "بیټرۍ %d%%", noGps = "جي پي ایس نشته", locationOff = "لوکیشن بند دی",
             lastSeen = "وروستی ځل %1\$s", lastSeenPlace = "وروستی ځل %1\$s %2\$s",
             notSharing = "اوس شریکول نشته", backAt = "تر %s پورې بېرته", help = "مرسته!", comeGetMe = "ما پسې راشئ",
             reached = "ورسېدل", batteryLow = "بیټرۍ کمه ده (%d%%)", comingTail = " راروان دي",
@@ -103,7 +104,7 @@ object Phrasebook {
             rightHere = "همدلته نږدې", whereWords = listOf("چیرته", "چېرته", "کوم ځای"),
         ),
         ReplyLanguage.HINDI to Phrases(
-            prefix = "ख़ैरियत:", stop = "।", battery = "बैटरी %d%%", noGps = "GPS नहीं",
+            prefix = "ख़ैरियत:", stop = "।", battery = "बैटरी %d%%", noGps = "GPS नहीं", locationOff = "लोकेशन बंद है",
             lastSeen = "आख़िरी बार %1\$s", lastSeenPlace = "आख़िरी बार %1\$s %2\$s",
             notSharing = "अभी शेयर नहीं", backAt = "%s तक वापस", help = "मदद!", comeGetMe = "मुझे लेने आओ",
             reached = "पहुँच गए", batteryLow = "बैटरी कम (%d%%)", comingTail = " आ रहे हैं",
@@ -113,7 +114,7 @@ object Phrasebook {
             rightHere = "बिल्कुल पास", whereWords = listOf("कहाँ", "कहां"),
         ),
         ReplyLanguage.BENGALI to Phrases(
-            prefix = "খয়রিয়ত:", stop = "।", battery = "ব্যাটারি %d%%", noGps = "GPS নেই",
+            prefix = "খয়রিয়ত:", stop = "।", battery = "ব্যাটারি %d%%", noGps = "GPS নেই", locationOff = "লোকেশন বন্ধ",
             lastSeen = "শেষবার %1\$s", lastSeenPlace = "শেষবার %1\$s %2\$s",
             notSharing = "এখন শেয়ার করছি না", backAt = "%s-এ ফিরব", help = "সাহায্য!", comeGetMe = "আমাকে নিতে এসো",
             reached = "পৌঁছে গেছি", batteryLow = "ব্যাটারি কম (%d%%)", comingTail = " আসছে",
@@ -123,7 +124,7 @@ object Phrasebook {
             rightHere = "একদম কাছে", whereWords = listOf("কোথায়"),
         ),
         ReplyLanguage.ARABIC to Phrases(
-            prefix = "خيريت:", stop = ".", atPrefix = "في ", battery = "البطارية %d%%", noGps = "لا يوجد GPS",
+            prefix = "خيريت:", stop = ".", atPrefix = "في ", battery = "البطارية %d%%", noGps = "لا يوجد GPS", locationOff = "الموقع مغلق",
             lastSeen = "آخر ظهور %1\$s", lastSeenPlace = "آخر ظهور %1\$s في %2\$s",
             notSharing = "لا أشارك الآن", backAt = "أعود الساعة %s", help = "النجدة!", comeGetMe = "تعال خذني",
             reached = "وصلت", batteryLow = "البطارية منخفضة (%d%%)", comingTail = " قادم",
@@ -133,7 +134,7 @@ object Phrasebook {
             rightHere = "قريب جدا", whereWords = listOf("أين", "وين", "اين"),
         ),
         ReplyLanguage.ROMAN_PUNJABI to Phrases(
-            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nai",
+            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nai", locationOff = "Location band ae",
             lastSeen = "Akhri vaar %1\$s", lastSeenPlace = "Akhri vaar %1\$s %2\$s",
             notSharing = "Hune share nai", backAt = "%s tak wapas", help = "MADAD KARO!", comeGetMe = "Mainu lain aao",
             reached = "Appar gaye", batteryLow = "Battery ghatt (%d%%)", comingTail = " aa rahe ne",
@@ -143,7 +144,7 @@ object Phrasebook {
             rightHere = "bilkul kol", whereWords = listOf("kithe", "kithay", "kitthe"),
         ),
         ReplyLanguage.ROMAN_SINDHI to Phrases(
-            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS na aahe",
+            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS na aahe", locationOff = "Location band aahe",
             lastSeen = "Aakhri dafo %1\$s", lastSeenPlace = "Aakhri dafo %1\$s %2\$s",
             notSharing = "Hin waqt share na", backAt = "%s taain wapas", help = "MADAD KAYO!", comeGetMe = "Mukhe watan acho",
             reached = "Pahuchi viya", batteryLow = "Battery ghat aahe (%d%%)", comingTail = " achi rahiya aahin",
@@ -153,7 +154,7 @@ object Phrasebook {
             rightHere = "bilkul wejho", whereWords = listOf("kithi", "kitthi"),
         ),
         ReplyLanguage.ROMAN_PASHTO to Phrases(
-            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nishta",
+            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nishta", locationOff = "Location band di",
             lastSeen = "Wrusti zal %1\$s", lastSeenPlace = "Wrusti zal %1\$s %2\$s",
             notSharing = "Os sharikawal nishta", backAt = "Tar %s pore berta", help = "MARASTA!", comeGetMe = "Ma pase rasha",
             reached = "Wraseydal", batteryLow = "Battery kama da (%d%%)", comingTail = " rawan di",

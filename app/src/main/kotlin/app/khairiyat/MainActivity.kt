@@ -1,5 +1,7 @@
 package app.khairiyat
 
+import app.khairiyat.notify.Notifications
+import app.khairiyat.location.LocationSwitch
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -70,6 +72,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handle(i: Intent?) {
         val r = i?.getStringExtra(EXTRA_ROUTE) ?: return
+        if (r == Notifications.LOCATION_ROUTE) { LocationSwitch.turnOn(this); return }
         // Only a help alarm opens over the lock screen; Pause and Stop ask to unlock first.
         val help = r.startsWith("help/")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {

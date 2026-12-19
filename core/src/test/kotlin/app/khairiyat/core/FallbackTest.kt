@@ -207,6 +207,34 @@ class FallbackTest {
         assertEquals(Mode.TEXTS, mc.state.value.mode)
     }
 
+    /** Location switched off: the asker gets "Location is off" by text at once, not a silent live map. */
+    @Test
+    fun locationOffMovesLiveToTextsAtOnce() = runTest {
+        val now = clock()
+        val q = QuotaGuard(InMemoryQuotaStore(), now)
+        val mc = ModeController(q, MutableStateFlow(Plan.LIVE_UNTIL_LIMIT), MutableStateFlow(true), MutableStateFlow(true), backgroundScope, now)
+        var moved = false
+        val uplink = object : LiveUplink {
+            override suspend fun publish(sessionId: String, fix: Fix, placeName: String?, endsAt: Instant) = error("nothing to publish")
+            override suspend fun publishPaused(sessionId: String, backAt: String) {}
+            override suspend fun publishMovedToTexts(sessionId: String) { moved = true }
+            override suspend fun isStopped(sessionId: String) = false
+            override suspend fun end(sessionId: String) {}
+        }
+        val loc = object : LocationSource {
+            override suspend fun current(timeout: Duration): Fix = error("no reading while off")
+            override suspend fun lastKnown() = null
+            override fun enabled() = false
+        }
+        val texts = mutableListOf<Pair<Person, String>>()
+        val settings = ResponderSettings("Mum", listOf(noor), "4821", emptyList(), null, ReplyLanguage.ENGLISH, ZoneId.of("Asia/Karachi"))
+        val naming = PlaceNaming(mc, q, null)
+        val r = LiveResponder({ settings }, uplink, loc, naming, q, TextResponder({ settings }, loc, naming, now), { p, t -> texts += p to t }, now)
+        assertEquals(LiveOutcome.MOVED_TO_TEXTS, r.serve(LiveRequest("s1", "m-noor")))
+        assertTrue(moved)
+        assertTrue(SmsProtocol.parse(texts.single().second)!!.locationOff)
+    }
+
     /** Moving: every 30 seconds. Still: every 2 minutes. After "Come and get me": every 20 seconds. */
     @Test
     fun liveUpdatesFollowMovement() = runTest {

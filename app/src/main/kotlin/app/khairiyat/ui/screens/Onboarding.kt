@@ -1,5 +1,6 @@
 package app.khairiyat.ui.screens
 
+import app.khairiyat.notify.Ringer
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -420,6 +421,10 @@ fun PermsScreen(nav: NavController) {
         }
         PermRow(stringResource(R.string.perm_alerts), stringResource(R.string.perm_alerts_why), alertsOk) {
             if (Build.VERSION.SDK_INT >= 33) single.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val ringOk = remember(tick) { Ringer.allowed(ctx) }
+        PermRow(stringResource(R.string.perm_ring), stringResource(R.string.perm_ring_why), ringOk) {
+            runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
         }
         BigButton(stringResource(R.string.next), KIcons.ArrowRight, { nav.navigate(if (s.role.shares) "awake" else "finish") })
     }

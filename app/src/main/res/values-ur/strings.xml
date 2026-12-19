@@ -176,6 +176,12 @@
     <string name="last_seen_at">آخری بار %1$s</string>
     <string name="last_seen">آخری بار</string>
     <string name="no_gps_explain">ان کا فون ابھی جی پی ایس نہیں ڈھونڈ پا رہا، اس لیے آخری معلوم جگہ بھیجی۔</string>
+    <string name="location_off_title">لوکیشن بند ہے</string>
+    <string name="location_off_sub">جب تک یہ آن نہ ہو، گھر والے آپ کو نہیں ڈھونڈ سکتے۔</string>
+    <string name="turn_on_location">لوکیشن آن کریں</string>
+    <string name="their_location_off">%1$s کی لوکیشن بند ہے۔ انہیں کال کریں تاکہ وہ اسے آن کریں۔</string>
+    <string name="perm_ring">خاموش ہو تب بھی گھنٹی</string>
+    <string name="perm_ring_why">جب گھر والے پوچھیں یا مدد چاہیں، فون خاموش سے گھنٹی پر آ جاتا ہے۔</string>
     <string name="texted_at">%1$s بجے پیغام</string>
     <string name="the_text_she_sent">ان کا بھیجا پیغام</string>
     <string name="open_google_maps">گوگل میپس میں کھولیں</string>

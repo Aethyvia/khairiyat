@@ -176,6 +176,12 @@
     <string name="last_seen_at">Last seen at %1$s</string>
     <string name="last_seen">last seen</string>
     <string name="no_gps_explain">Their phone can\'t find GPS right now, so it sent the last place it knew.</string>
+    <string name="location_off_title">Location is off</string>
+    <string name="location_off_sub">Your family can\'t find you until it\'s on.</string>
+    <string name="turn_on_location">Turn on location</string>
+    <string name="their_location_off">%1$s\'s location is off. Call them so they can turn it on.</string>
+    <string name="perm_ring">Ring even on silent</string>
+    <string name="perm_ring_why">When family asks or needs help, the phone switches from silent to ring.</string>
     <string name="texted_at">texted %1$s</string>
     <string name="the_text_she_sent">The text they sent</string>
     <string name="open_google_maps">Open in Google Maps</string>

@@ -11,7 +11,6 @@ import app.khairiyat.core.model.Person
 import app.khairiyat.core.model.Phones
 import app.khairiyat.core.model.ReplyLanguage
 import app.khairiyat.core.model.SavedPlace
-import app.khairiyat.core.sms.Phrasebook
 import app.khairiyat.core.sms.SmsProtocol
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -24,6 +23,8 @@ interface LocationSource {
     suspend fun current(timeout: Duration): Fix?
     /** The last reading the phone knows, however old. */
     suspend fun lastKnown(): Fix?
+    /** The phone's location switch is on. When off, no new reading can come. */
+    fun enabled(): Boolean = true
 }
 
 /** Google place names ("Near Liberty Market"). May throw [QuotaExceededException]. */
@@ -118,18 +119,17 @@ class TextResponder(
         if (paused != null && t.isBefore(paused)) {
             return SmsProtocol.paused(s.replyLanguage, SmsProtocol.clock(paused, s.zone))
         }
-        val fix = location.current(gpsWait)
+        val off = !location.enabled()
+        // Off: don't wait 45 seconds for a reading that can't come.
+        val fix = if (off) null else location.current(gpsWait)
         if (fix != null) {
             val name = naming.name(fix.at, s.places)
             return SmsProtocol.here(s.replyLanguage, name, SmsProtocol.clock(fix.time, s.zone), fix.batteryPct, fix.at, fix.accuracyM)
         }
-        val last = location.lastKnown()
-            ?: return SmsProtocol.prefix(s.replyLanguage) + " " + noGpsNoHistory(s.replyLanguage)
+        val last = location.lastKnown() ?: return SmsProtocol.noPlace(s.replyLanguage, off)
         val name = naming.name(last.at, s.places)
-        return SmsProtocol.lastKnown(s.replyLanguage, name, SmsProtocol.clock(last.time, s.zone), last.batteryPct, last.at, last.accuracyM)
+        return SmsProtocol.lastKnown(s.replyLanguage, name, SmsProtocol.clock(last.time, s.zone), last.batteryPct, last.at, last.accuracyM, off)
     }
-
-    private fun noGpsNoHistory(lang: ReplyLanguage) = Phrasebook.of(lang).let { "${it.noGps}${it.stop} ${it.pleaseCall}${it.stop}" }
 
     @Synchronized
     private fun countAsk(p: Person, limit: Int): Boolean {
@@ -195,6 +195,12 @@ class LiveResponder(
             if (paused != null && now().isBefore(paused)) {
                 uplink.publishPaused(req.sessionId, SmsProtocol.clock(paused, s.zone))
                 return LiveOutcome.PAUSED
+            }
+            if (!location.enabled()) {
+                // Nothing to show live: tell the asker by text now, rather than leave them waiting.
+                runCatching { uplink.publishMovedToTexts(req.sessionId) }
+                sendText(asker, textResponder.answer(s, s.languageFor(asker)))
+                return LiveOutcome.MOVED_TO_TEXTS
             }
             var sentAt: LatLng? = null
             var sentTime: Instant? = null

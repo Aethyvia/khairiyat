@@ -47,6 +47,8 @@ object SmsProtocol {
         val who: String?,
         val raw: String,
         val language: ReplyLanguage? = null,
+        /** Their phone's location switch is off: someone needs to call them. */
+        val locationOff: Boolean = false,
     )
 
     fun clock(t: Instant, zone: ZoneId): String = TIME_FMT.format(t.atZone(zone)).lowercase(Locale.ENGLISH)
@@ -91,11 +93,14 @@ object SmsProtocol {
     fun here(lang: ReplyLanguage, place: String?, time: String, battery: Int?, at: LatLng, accuracyM: Float?) =
         compose(lang, at(lang, place), time, battery(lang, battery), link(at, accuracyM))
 
-    fun lastKnown(lang: ReplyLanguage, place: String?, seenAt: String, battery: Int?, at: LatLng, accuracyM: Float?): String {
+    fun lastKnown(lang: ReplyLanguage, place: String?, seenAt: String, battery: Int?, at: LatLng, accuracyM: Float?, locationOff: Boolean = false): String {
         val p = lang.p()
         val seen = if (place != null) p.lastSeenPlace.format(seenAt, clean(place)) else p.lastSeen.format(seenAt)
-        return compose(lang, p.noGps, seen, battery(lang, battery), link(at, accuracyM))
+        return compose(lang, if (locationOff) p.locationOff else p.noGps, seen, battery(lang, battery), link(at, accuracyM))
     }
+
+    /** No place at all to send: no reading and none remembered. */
+    fun noPlace(lang: ReplyLanguage, locationOff: Boolean) = lang.p().let { compose(lang, if (locationOff) it.locationOff else it.noGps, it.pleaseCall) }
 
     fun paused(lang: ReplyLanguage, backAt: String) = lang.p().let { compose(lang, it.notSharing, it.backAt.format(backAt)) }
 
@@ -128,6 +133,7 @@ object SmsProtocol {
         Kind.COMING to { p -> p.comingTail.trim() },
         Kind.PAUSED to { p -> p.notSharing },
         Kind.LAST_KNOWN to { p -> p.noGps },
+        Kind.LAST_KNOWN to { p -> p.locationOff },
         Kind.LOW_BATTERY to { p -> p.batteryLow.substringBefore(" (") },
         Kind.REACHED to { p -> p.reached },
     )
@@ -183,7 +189,8 @@ object SmsProtocol {
             Kind.LOW_BATTERY -> place = sentences.drop(1).firstOrNull { !isNoise(it) }?.let(::stripAt)
             Kind.MISTAKE -> Unit
         }
-        return Reply(kind, place, times.firstOrNull(), battery, at, acc, backAt, who, body, lang)
+        return Reply(kind, place, times.firstOrNull(), battery, at, acc, backAt, who, body, lang,
+            locationOff = kind == Kind.LAST_KNOWN && rest.contains(p.locationOff, ignoreCase = true))
     }
 
     // ---- Length ----------------------------------------------------------------------------

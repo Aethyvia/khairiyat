@@ -1,5 +1,6 @@
 package app.khairiyat.ui.screens
 
+import app.khairiyat.location.LocationSwitch
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -106,6 +107,13 @@ fun MumHome(nav: NavController) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo(); Spacer(Modifier.weight(1f))
             Pill(stringResource(R.string.settings), KIcons.Sliders, { nav.navigate("settings") }, bg = K.c.white)
+        }
+        var locationOn by remember { mutableStateOf(true) }
+        LaunchedEffect(Unit) { while (true) { locationOn = LocationSwitch.isOn(ctx); delay(2000) } }
+        if (!locationOn) Card(bg = K.c.crimson) {
+            Text(stringResource(R.string.location_off_title), style = K.t.h2, color = K.c.white)
+            Text(stringResource(R.string.location_off_sub), style = K.t.body1, color = K.c.white)
+            BigButton(stringResource(R.string.turn_on_location), KIcons.Pin, { LocationSwitch.turnOn(ctx) }, bg = K.c.white, fg = K.c.navy)
         }
         Card {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {

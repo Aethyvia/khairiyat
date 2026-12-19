@@ -254,7 +254,7 @@ fun AskFlow(nav: NavController, personId: String, vm: AskViewModel) {
         Phase.ASKING -> AskingScreen(nav, u)
         Phase.LIVE -> LiveScreen(nav, u, vm)
         Phase.HERE, Phase.LIVE_ENDED -> if (u.fix != null) ReplyScreen(nav, u, vm) else AskingScreen(nav, u)
-        Phase.LAST_KNOWN -> ReplyScreen(nav, u, vm)
+        Phase.LAST_KNOWN -> if (u.fix != null) ReplyScreen(nav, u, vm) else NoPlaceScreen(nav, u, vm)
         Phase.PAUSED -> PausedScreen(nav, u)
         Phase.NO_REPLY -> NoReplyScreen(nav, u, vm)
     }
@@ -382,7 +382,10 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
         }
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, style = K.t.h1, color = K.c.navy)
-            if (old) Text(stringResource(R.string.no_gps_explain), style = K.t.body1, color = K.c.navy)
+            if (u.reply?.locationOff == true) {
+                Note(stringResource(R.string.their_location_off, u.person.name), KIcons.Warning)
+                BigButton(stringResource(R.string.call_x, u.person.name), KIcons.Call, { MumActions.call(ctx, u.person.phone) })
+            } else if (old) Text(stringResource(R.string.no_gps_explain), style = K.t.body1, color = K.c.navy)
             val rel = me?.let { Geo.relative(it, fix.at) }
             Text(listOfNotNull(rel, u.reply?.timeText?.let { stringResource(R.string.texted_at, it) }).joinToString(" · "),
                 style = K.t.small, color = K.c.muted)
@@ -423,6 +426,25 @@ private fun NoReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: Ask
                 last?.batteryPct?.let { stringResource(R.string.last_battery, it, Notifications.time(ctx, last.time)) } ?: "")
             Fact(KIcons.Wifi, stringResource(R.string.no_signal), stringResource(R.string.no_signal_sub))
             Fact(KIcons.Sms, stringResource(R.string.no_balance), stringResource(R.string.no_balance_sub))
+        }
+        BigButton(stringResource(R.string.call_x, u.person.name), KIcons.Call, { MumActions.call(ctx, u.person.phone) })
+        BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person) }, bg = K.c.white, fg = K.c.navy)
+    }
+}
+
+/** Their reply had no place: no reading and none remembered, often because location is off. */
+@Composable
+private fun NoPlaceScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskViewModel) {
+    val ctx = LocalContext.current
+    val title = if (u.reply?.locationOff == true) stringResource(R.string.their_location_off, u.person.name) else stringResource(R.string.no_gps_explain)
+    KScreen {
+        TopBar({ nav.popBackStack() }, title)
+        Text(title, style = K.t.h2, color = K.c.navy)
+        u.reply?.let { r ->
+            Card(bg = K.c.lilac) {
+                Text(stringResource(R.string.the_text_she_sent), style = K.t.small, color = K.c.muted)
+                Text(r.raw, style = K.t.small, color = K.c.navy)
+            }
         }
         BigButton(stringResource(R.string.call_x, u.person.name), KIcons.Call, { MumActions.call(ctx, u.person.phone) })
         BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person) }, bg = K.c.white, fg = K.c.navy)

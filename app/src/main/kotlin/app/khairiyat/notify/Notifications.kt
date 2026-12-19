@@ -36,6 +36,7 @@ object Notifications {
     const val SHARING_ID = 1
     private const val HELP_ID = 2
     private const val MODE_ID = 3
+    private const val LOCATION_ID = 4
     private const val CH_SHARING = "sharing"
     private const val CH_ALERTS = "alerts"
     private const val CH_HELP = "help"
@@ -131,6 +132,7 @@ object Notifications {
 
     /** Your phone: someone pressed Come and get me. Loud, full screen, over the lock screen. */
     fun helpAlarm(c: Context, who: Person, reply: SmsProtocol.Reply) {
+        Ringer.loud(c)
         val title = c.getString(R.string.needs_you, who.name)
         val text = c.getString(R.string.pressed_help, reply.timeText ?: "") + (reply.placeName?.let { " $it." } ?: "")
         val full = open(c, "help/${who.id}", 50)
@@ -145,6 +147,16 @@ object Notifications {
     }
 
     fun cancelHelp(c: Context) = NotificationManagerCompat.from(c).cancel(HELP_ID)
+
+    /** Mum's phone: stays up while location is off, since nobody can find her then. */
+    fun locationOff(c: Context) = post(c, LOCATION_ID, base(c, CH_ALERTS, c.getString(R.string.location_off_title), c.getString(R.string.location_off_sub))
+        .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(c, LOCATION_ROUTE, 70))
+        .addAction(0, c.getString(R.string.turn_on_location), open(c, LOCATION_ROUTE, 71)).build())
+
+    fun locationOn(c: Context) = NotificationManagerCompat.from(c).cancel(LOCATION_ID)
+
+    /** Not a screen: opening the app with it shows the "Turn on location?" box. */
+    const val LOCATION_ROUTE = "location_on"
 
     fun someoneComing(c: Context, who: Person) {
         val text = c.getString(R.string.is_coming, who.name)

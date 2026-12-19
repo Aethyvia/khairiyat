@@ -176,6 +176,12 @@
     <string name="last_seen_at">Akhri baar %1$s</string>
     <string name="last_seen">akhri baar</string>
     <string name="no_gps_explain">Un ka phone abhi GPS nahi dhoond pa raha, is liye akhri maloom jagah bheji.</string>
+    <string name="location_off_title">Location band hai</string>
+    <string name="location_off_sub">Jab tak yeh on na ho, ghar wale aap ko nahi dhoond sakte.</string>
+    <string name="turn_on_location">Location on karein</string>
+    <string name="their_location_off">%1$s ki location band hai. Unhein call karein taake woh isay on karein.</string>
+    <string name="perm_ring">Silent ho tab bhi ghanti</string>
+    <string name="perm_ring_why">Jab ghar wale poochein ya madad chahein, phone silent se ghanti par aa jata hai.</string>
     <string name="texted_at">%1$s baje message</string>
     <string name="the_text_she_sent">Un ka bheja message</string>
     <string name="open_google_maps">Google Maps mein kholein</string>

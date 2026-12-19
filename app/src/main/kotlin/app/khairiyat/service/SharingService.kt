@@ -1,5 +1,8 @@
 package app.khairiyat.service
 
+import app.khairiyat.notify.Ringer
+import app.khairiyat.location.LocationSwitch
+import android.location.LocationManager
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -65,6 +68,8 @@ class SharingService : LifecycleService() {
         }.isSuccess
         if (!started) { stopSelf(); return }
         ContextCompat.registerReceiver(this, batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, locationReceiver, IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        showLocationSwitch()
 
         // Keep the notification and arrival circles up to date.
         lifecycleScope.launch {
@@ -106,7 +111,7 @@ class SharingService : LifecycleService() {
             .collect { req ->
                 lifecycleScope.launch {
                     val asker = graph.settings.flow.value.people.firstOrNull { it.liveMemberId == req.fromMemberId }
-                    if (asker != null) Notifications.beingWatched(this@SharingService, asker, Duration.ofMinutes(30))
+                    if (asker != null) { Ringer.loud(this@SharingService); Notifications.beingWatched(this@SharingService, asker, Duration.ofMinutes(30)) }
                     val outcome = responder.serve(req)
                     if (asker != null && outcome != LiveOutcome.IGNORED) Notifications.watchEnded(this@SharingService, asker, outcome)
                 }
@@ -149,8 +154,16 @@ class SharingService : LifecycleService() {
         }
     }
 
+    private val locationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = showLocationSwitch()
+    }
+
+    private fun showLocationSwitch() = if (LocationSwitch.isOn(this)) Notifications.locationOn(this) else Notifications.locationOff(this)
+
     override fun onDestroy() {
         runCatching { unregisterReceiver(batteryReceiver) }
+        runCatching { unregisterReceiver(locationReceiver) }
+        Notifications.locationOn(this)
         super.onDestroy()
     }
 
@@ -186,6 +199,7 @@ class SharingService : LifecycleService() {
             when (val d = graph.textResponder.onText(from, body)) {
                 TextDecision.Ignore -> Unit
                 is TextDecision.Reply -> {
+                    Ringer.loud(c) // so she hears them if they call next
                     graph.smsSender.send(d.to.phone, d.body, tag = "reply:${d.to.id}")
                     // Remember their language, so Help and "I've reached" reach them in it too.
                     d.learned?.let { lang -> graph.settings.update { it.withLanguage(d.to.id, lang) } }
