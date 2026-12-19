@@ -23,6 +23,7 @@ import app.khairiyat.ui.AskViewModel
 import app.khairiyat.ui.screens.AccessScreen
 import app.khairiyat.ui.screens.AddPersonScreen
 import app.khairiyat.ui.screens.AskFlow
+import app.khairiyat.ui.screens.FindListScreen
 import app.khairiyat.ui.screens.AskerHome
 import app.khairiyat.ui.screens.AwakeScreen
 import app.khairiyat.ui.screens.CheckScreen
@@ -129,6 +130,8 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("live_status") { LiveStatusScreen(nav) }
         composable("support") { SupportScreen(nav) }
         composable("people_edit") { PeopleScreen(nav, inSettings = true) }
+        composable("find_list") { FindListScreen(nav) }
+        composable("role_edit") { RoleScreen(nav, inSettings = true) }
         composable("language_edit") { LanguageScreen(nav, inSettings = true) }
         composable("pair_edit") { PairScreen(nav, inSettings = true) }
         composable("awake_edit") { AwakeScreen(nav, inSettings = true) }

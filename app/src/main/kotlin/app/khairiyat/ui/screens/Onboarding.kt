@@ -77,6 +77,8 @@ import app.khairiyat.ui.theme.K
 import app.khairiyat.ui.theme.KIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.khairiyat.core.model.Phones
+import app.khairiyat.data.dropFrom
 import java.util.UUID
 
 /** 1.1 Opening screen. */
@@ -225,12 +227,30 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
 
 /** 1.4 Whose phone. */
 @Composable
-fun RoleScreen(nav: NavController) {
-    val g = LocalContext.current.graph
+fun RoleScreen(nav: NavController, inSettings: Boolean = false) {
+    val ctx = LocalContext.current
+    val g = ctx.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val was = remember { s.role }
+    var pick by remember { mutableStateOf(s.role) }
     val title = stringResource(R.string.role_title)
-    KScreen {
+    KScreen(bottom = {
+        BigButton(stringResource(if (inSettings) R.string.save else R.string.next), KIcons.ArrowRight, {
+            scope.launch {
+                g.settings.update { it.copy(role = pick) }
+                when {
+                    // A new side needs its own setup steps; they end at the right home.
+                    !inSettings || (pick.shares && !was.shares) -> nav.navigate(if (pick.shares) "people" else "add_person?setup=true")
+                    pick.asks && s.finds.isEmpty() -> nav.navigate("add_person?setup=true")
+                    else -> {
+                        if (pick.shares) SharingService.start(ctx) else SharingService.stop(ctx)
+                        nav.navigate(if (pick == Role.FIND) "home" else "mum_home") { popUpTo(0) }
+                    }
+                }
+            }
+        })
+    }) {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
         listOf(
@@ -238,12 +258,25 @@ fun RoleScreen(nav: NavController) {
             Triple(Role.SHARE, R.string.role_share, R.string.role_share_sub),
             Triple(Role.BOTH, R.string.role_both, R.string.role_both_sub),
         ).forEach { (r, t, sub) ->
-            ChoiceCard(stringResource(t), stringResource(sub), s.role == r, { scope.launch { g.settings.update { it.copy(role = r) } } })
+            ChoiceCard(stringResource(t), stringResource(sub), pick == r, { pick = r })
         }
         Note(stringResource(R.string.role_note), KIcons.Heart)
-        BigButton(stringResource(R.string.next), KIcons.ArrowRight, {
-            nav.navigate(if (s.role.shares) "people" else "add_person?setup=true")
-        })
+    }
+}
+
+/** A name on one of the two lists, with Remove behind a second tap, so a stray tap never drops anyone. */
+@Composable
+fun PersonRow(name: String, sub: String, onRemove: () -> Unit) {
+    var sure by remember { mutableStateOf(false) }
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = K.t.title, color = K.c.navy)
+                Text(if (sure) stringResource(R.string.remove_q, name) else sub, style = K.t.small, color = K.c.muted)
+            }
+            if (sure) Pill(stringResource(R.string.cancel), null, { sure = false }, bg = K.c.lilac)
+            Pill(stringResource(R.string.remove), KIcons.Close, { if (sure) onRemove() else sure = true }, bg = if (sure) K.c.yellow else K.c.lilac)
+        }
     }
 }
 
@@ -288,7 +321,13 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val pick = rememberContactPicker { name, phone ->
-        scope.launch { g.settings.update { it.copy(people = it.people + Person(UUID.randomUUID().toString(), name, phone)) } }
+        scope.launch {
+            g.settings.update { st ->
+                // Someone you already find goes on this list too, not in twice.
+                if (st.people.any { Phones.same(it.phone, phone) }) st.copy(people = st.people.map { if (Phones.same(it.phone, phone)) it.copy(canAsk = true) else it })
+                else st.copy(people = st.people + Person(UUID.randomUUID().toString(), name, phone))
+            }
+        }
     }
     val title = stringResource(R.string.people_title)
     KScreen {
@@ -298,14 +337,11 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
         // Typed text lives here; saving is async, and showing the saved value back would jumble fast typing.
         var myName by remember { mutableStateOf(s.myName) }
         KField(myName, { v -> myName = v; scope.launch { g.settings.update { it.copy(myName = v) } } }, stringResource(R.string.your_name))
-        s.people.forEach { p ->
-            ToggleRow(p.name, stringResource(if (p.canAsk) R.string.can_ask else R.string.cant_ask), p.canAsk, {
-                scope.launch { g.settings.update { st -> st.copy(people = st.people.map { if (it.id == p.id) it.copy(canAsk = !it.canAsk) else it }) } }
-            }, bg = if (p.canAsk) K.c.white else K.c.lilac)
-            // Two steps (switch off, then Remove), so one stray tap never drops someone.
-            if (!p.canAsk) Pill(stringResource(R.string.remove), KIcons.Close, {
-                scope.launch { g.settings.update { st -> st.copy(people = st.people.filterNot { it.id == p.id }) } }
-            })
+        s.helpers.forEach { p ->
+            PersonRow(p.name, stringResource(R.string.can_ask)) {
+                // Still on your other list: only stops them finding you.
+                scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(canAsk = false) } } }
+            }
         }
         Pill(stringResource(R.string.add_from_contacts), KIcons.Plus, pick, bg = K.c.white)
         Card(bg = K.c.navy) {

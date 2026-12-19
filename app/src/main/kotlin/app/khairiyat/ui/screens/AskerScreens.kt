@@ -1,5 +1,6 @@
 package app.khairiyat.ui.screens
 
+import app.khairiyat.data.dropFrom
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
@@ -114,7 +115,7 @@ fun AskerHome(nav: NavController) {
     val mode by g.mode.state.collectAsStateWithLifecycle()
     var me by remember { mutableStateOf<LatLng?>(null) }
     LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
-    val first = s.people.firstOrNull()
+    val first = s.finds.firstOrNull()
     if (first == null) {
         KScreen {
             TopBar(null, stringResource(R.string.add_first), leading = { Logo() })
@@ -124,7 +125,7 @@ fun AskerHome(nav: NavController) {
         return
     }
     val h = heard[first.id]
-    val live = mode.isLive && first.liveMemberId != null
+    val live = mode.isLive && first.liveToThem
     KScreen {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo(); Box(Modifier.weight(1f))
@@ -146,7 +147,7 @@ fun AskerHome(nav: NavController) {
             { nav.navigate("ask/${first.id}") }, holdable = false)
         // Scrolls sideways, so a big family never pushes the buttons off screen.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            s.people.drop(1).forEach { p ->
+            s.finds.drop(1).forEach { p ->
                 Column(Modifier.clickable { nav.navigate("ask/${p.id}") }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Avatar(p.name); Text(stringResource(R.string.ask_x, p.name), style = K.t.small, color = K.c.navy)
                 }
@@ -162,6 +163,26 @@ fun AskerHome(nav: NavController) {
     }
 }
 
+/** Settings > People you ask: the list, with Add. */
+@Composable
+fun FindListScreen(nav: NavController) {
+    val g = LocalContext.current.graph
+    val s by g.settings.flow.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val title = stringResource(R.string.people_you_ask)
+    KScreen {
+        TopBar({ nav.popBackStack() }, title)
+        Text(title, style = K.t.h1, color = K.c.navy)
+        s.finds.forEach { p ->
+            PersonRow(p.name, p.phone) {
+                // Still on your other list: only stops you asking them.
+                scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(findable = false, code = null, familyId = null) } } }
+            }
+        }
+        Pill(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") }, bg = K.c.white)
+    }
+}
+
 /** Add someone to ask: their number, the family code, and (optional) the link code for the live map. */
 @Composable
 fun AddPersonScreen(nav: NavController, setup: Boolean) {
@@ -170,7 +191,7 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf(s.familyCode) }
+    var code by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var myPhone by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -205,11 +226,14 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
                     val r = runCatching { g.firebase?.joinWithCode(link, s.myName.ifBlank { "Family" }, myPhone) }.getOrNull()
                     if (r == null) { error = R.string.link_failed } else { liveId = r.memberId; fid = r.familyId }
                 }
-                g.settings.update {
-                    it.copy(
-                        people = it.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), phone.trim(), liveMemberId = liveId),
-                        familyCode = code, familyId = fid ?: it.familyId,
-                    )
+                // Their code and live family stay with them: asking several people never mixes them up,
+                // and this phone's own code (for those who find it) is left alone.
+                g.settings.update { st ->
+                    val same = st.people.firstOrNull { app.khairiyat.core.model.Phones.same(it.phone, phone) }
+                    st.copy(people = if (same != null) st.people.map {
+                        if (it.id == same.id) it.copy(findable = true, code = code, familyId = fid ?: it.familyId, liveMemberId = liveId ?: it.liveMemberId) else it
+                    } else st.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), phone.trim(), canAsk = false,
+                        liveMemberId = liveId, findable = true, code = code, familyId = fid))
                 }
                 busy = false
                 if (setup) nav.navigate("perms") else nav.popBackStack()
@@ -243,12 +267,13 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
     val s by ctx.graph.settings.flow.collectAsStateWithLifecycle()
     val sent = Notifications.time(ctx, u.startedAt)
     val viaLive = u.via == Via.LIVE
-    val title = SmsProtocol.requestText(s.familyCode, s.replyLanguage).substringBeforeLast(' ')
+    val code = u.person.code ?: s.familyCode
+    val title = SmsProtocol.requestText(code, s.replyLanguage).substringBeforeLast(' ')
     KScreen {
         TopBar({ nav.popBackStack() }, title)
         Card(bg = K.c.navy) {
             Text(title, style = K.t.h1, color = K.c.yellow)
-            Text(stringResource(R.string.sent_with_code, sent, s.familyCode), style = K.t.small, color = K.c.white)
+            Text(stringResource(R.string.sent_with_code, sent, code), style = K.t.small, color = K.c.white)
         }
         u.switched?.let { SwitchedNote(nav, it) }
         Card {

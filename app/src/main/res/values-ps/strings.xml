@@ -17,6 +17,7 @@
     <string name="save">خوندي کړئ</string>
     <string name="cancel">لغوه</string>
     <string name="remove">ہٹائیں</string>
+    <string name="remove_q">%1$s کو ہٹائیں؟</string>
     <string name="add">شامل کریں</string>
     <string name="call">زنګ ووهئ</string>
     <string name="call_x">%1$s ته زنګ ووهئ</string>

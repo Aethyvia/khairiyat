@@ -17,6 +17,7 @@ S = {
 "save": ("Save", "محفوظ کریں", "Save karein"),
 "cancel": ("Cancel", "منسوخ", "Cancel"),
 "remove": ("Remove", "ہٹائیں", "Hatayein"),
+"remove_q": ("Remove %1$s?", "%1$s کو ہٹائیں؟", "%1$s ko hatayein?"),
 "add": ("Add", "شامل کریں", "Add"),
 "call": ("Call", "کال", "Call"),
 "call_x": ("Call %1$s", "%1$s کو کال", "%1$s ko call"),

@@ -94,7 +94,8 @@ class SharingService : LifecycleService() {
             fb.members(fid).catch { }.collect { members ->
                 graph.settings.update { s ->
                     s.copy(people = s.people.map { p ->
-                        val m = members.firstOrNull { app.khairiyat.core.model.Phones.same(it.phone, p.phone) }
+                        // Newest first: a reinstalled phone joins again and leaves its old record behind.
+                        val m = members.filter { app.khairiyat.core.model.Phones.same(it.phone, p.phone) }.maxByOrNull { it.joinedAt }
                         if (m != null && m.memberId != me) p.copy(liveMemberId = m.memberId) else p
                     })
                 }
@@ -157,6 +158,10 @@ class SharingService : LifecycleService() {
         private const val ACTION_TEXT_REQUEST = "app.khairiyat.TEXT_REQUEST"
         private const val EXTRA_FROM = "from"
         private const val EXTRA_BODY = "body"
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, SharingService::class.java))
+        }
 
         fun start(context: Context) {
             if (!hasLocation(context)) return

@@ -17,6 +17,7 @@
     <string name="save">سانبھو</string>
     <string name="cancel">رہن دیو</string>
     <string name="remove">ہٹائیں</string>
+    <string name="remove_q">%1$s کو ہٹائیں؟</string>
     <string name="add">شامل کریں</string>
     <string name="call">کال کرو</string>
     <string name="call_x">%1$s نوں کال کرو</string>

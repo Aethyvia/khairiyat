@@ -60,8 +60,13 @@ data class AppSettings(
     val familyId: String? = null,
     val access: Accessibility = Accessibility(),
 ) {
-    val linked get() = familyId != null
+    /** This phone's own live family (for those who find it) and the families of people it finds. */
+    val families get() = (listOfNotNull(familyId) + people.mapNotNull { it.familyId }).distinct()
+    val linked get() = families.isNotEmpty()
+    /** Who can find you. */
     val helpers get() = people.filter { it.canAsk }
+    /** Who you can find. */
+    val finds get() = people.filter { it.findable }
 
     /** The language to write to [p] in: theirs if this phone has heard from them, else this phone's own. */
     fun languageFor(p: Person): ReplyLanguage = if (matchAsker) p.language ?: replyLanguage else replyLanguage
@@ -70,6 +75,10 @@ data class AppSettings(
     fun withLanguage(personId: String, lang: ReplyLanguage) =
         copy(people = people.map { if (it.id == personId) it.copy(language = lang) else it })
 }
+
+/** Takes [id] off one list with [off]; someone on neither list is deleted. */
+fun AppSettings.dropFrom(id: String, off: (Person) -> Person) =
+    copy(people = people.map { if (it.id == id) off(it) else it }.filter { it.canAsk || it.findable })
 
 private val Context.store by preferencesDataStore("khairiyat")
 private val KEY = stringPreferencesKey("settings")
@@ -100,7 +109,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             put("people", JSONArray().apply {
                 s.people.forEach { p ->
                     put(JSONObject().put("id", p.id).put("name", p.name).put("phone", p.phone)
-                        .put("canAsk", p.canAsk).put("live", p.liveMemberId ?: "").put("lang", p.language?.name ?: ""))
+                        .put("canAsk", p.canAsk).put("live", p.liveMemberId ?: "").put("lang", p.language?.name ?: "")
+                        .put("findable", p.findable).put("code", p.code ?: "").put("fid", p.familyId ?: ""))
                 }
             })
             put("places", JSONArray().apply {
@@ -119,19 +129,25 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             val o = JSONObject(json)
             val d = AppSettings()
             val a = o.optJSONObject("access")
+            val role = runCatching { Role.valueOf(o.getString("role")) }.getOrDefault(d.role)
             return AppSettings(
                 setupDone = o.optBoolean("setupDone"),
                 language = o.optString("language", d.language),
-                role = runCatching { Role.valueOf(o.getString("role")) }.getOrDefault(d.role),
+                role = role,
                 myName = o.optString("myName"),
                 plan = runCatching { Plan.valueOf(o.getString("plan")) }.getOrDefault(d.plan),
                 people = o.optJSONArray("people")?.let { arr ->
                     (0 until arr.length()).map { i ->
                         val p = arr.getJSONObject(i)
-                        Person(p.getString("id"), p.getString("name"), p.getString("phone"), p.optBoolean("canAsk", true),
+                        // Before the two lists, one list meant "can find me" on Mum's side and "I find" on yours.
+                        val old = !p.has("findable")
+                        Person(p.getString("id"), p.getString("name"), p.getString("phone"),
+                            p.optBoolean("canAsk", true) && !(old && role == Role.FIND),
                             p.optString("live").ifEmpty { null },
-                            p.optString("lang").let { l -> ReplyLanguage.entries.firstOrNull { it.name == l } })
-                    }
+                            p.optString("lang").let { l -> ReplyLanguage.entries.firstOrNull { it.name == l } },
+                            findable = if (old) role.asks else p.getBoolean("findable"),
+                            code = p.optString("code").ifEmpty { null }, familyId = p.optString("fid").ifEmpty { null })
+                    }.filter { it.canAsk || it.findable }
                 } ?: emptyList(),
                 familyCode = o.optString("familyCode", d.familyCode),
                 places = o.optJSONArray("places")?.let { arr ->

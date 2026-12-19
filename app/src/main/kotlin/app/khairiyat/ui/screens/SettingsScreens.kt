@@ -1,5 +1,6 @@
 package app.khairiyat.ui.screens
 
+import app.khairiyat.data.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +75,9 @@ fun SettingsScreen(nav: NavController) {
             NavRow(stringResource(R.string.pause_sharing), if (paused != null) stringResource(R.string.paused_until, Notifications.time(ctx, paused))
                 else stringResource(R.string.sharing_on), { nav.navigate("pause") }, KIcons.Pause)
         }
-        if (s.role.asks) NavRow(stringResource(R.string.people_you_ask), Notifications.names(ctx, s.people.map { it.name }, ""), { nav.navigate("add_person") }, KIcons.Send)
+        if (s.role.asks) NavRow(stringResource(R.string.people_you_ask), Notifications.names(ctx, s.finds.map { it.name }, ""), { nav.navigate("find_list") }, KIcons.Send)
+        NavRow(stringResource(R.string.role_title), stringResource(when (s.role) { Role.FIND -> R.string.role_find; Role.SHARE -> R.string.role_share; Role.BOTH -> R.string.role_both }),
+            { nav.navigate("role_edit") }, KIcons.Heart)
         NavRow(stringResource(R.string.accessibility), stringResource(R.string.access_summary), { nav.navigate("access") }, KIcons.TextSize)
         NavRow(stringResource(R.string.language), LangChoice.label(s.language, s.replyLanguage, stringResource(R.string.english_letters)),
             { nav.navigate("language_edit") }, KIcons.Globe)
@@ -162,9 +165,9 @@ fun LiveStatusScreen(nav: NavController) {
                         TextButton({
                             confirm = false
                             scope.launch {
-                                failed = runCatching { g.firebase?.leaveFamily(s.familyId) }.isFailure
+                                failed = runCatching { g.firebase?.leaveFamilies(s.families) }.isFailure
                                 if (!failed) g.settings.update { st ->
-                                    st.copy(familyId = null, plan = Plan.TEXTS_ONLY, people = st.people.map { it.copy(liveMemberId = null) })
+                                    st.copy(familyId = null, plan = Plan.TEXTS_ONLY, people = st.people.map { it.copy(liveMemberId = null, familyId = null) })
                                 }
                             }
                         }) { Text(stringResource(R.string.unlink_yes)) }

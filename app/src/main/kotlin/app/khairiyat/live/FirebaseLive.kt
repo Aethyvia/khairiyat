@@ -111,7 +111,8 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
 
     // ---- Linking phones --------------------------------------------------------------------
 
-    data class Linked(val familyId: String, val memberId: String, val name: String, val phone: String)
+    /** [joinedAt] (ms) tells a phone's new record from the one it left behind when the app was reinstalled. */
+    data class Linked(val familyId: String, val memberId: String, val name: String, val phone: String, val joinedAt: Long = 0)
 
     private fun expireIn(seconds: Long) = Timestamp(java.util.Date(System.currentTimeMillis() + seconds * 1000))
 
@@ -119,10 +120,10 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
      * "Unlink and delete": removes this phone's name and number from the family and deletes its
      * anonymous Firebase account, with its link codes and sessions. Texts keep working.
      */
-    suspend fun leaveFamily(familyId: String?) {
+    suspend fun leaveFamilies(familyIds: List<String>) {
         val user = auth.currentUser ?: return
         deleteMyCodes(user.uid) { true }
-        if (familyId != null) {
+        for (familyId in familyIds) {
             val sessions = family(familyId).collection("sessions")
             for (field in listOf("from", "to")) deleteAll(guard { sessions.whereEqualTo(field, user.uid).get() }.documents)
             // The anti-spam stamp may only go together with the member record (see firestore.rules).
@@ -136,11 +137,11 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
      * The free plan has no TTL policies, so the phones clean up: this phone's expired link codes,
      * and the family's sessions over a day old (left behind if a phone died mid-session).
      */
-    suspend fun cleanUp(familyId: String?) {
+    suspend fun cleanUp(familyIds: List<String>) {
         val me = auth.currentUser?.uid ?: return // never signed in: nothing of ours to delete
         val now = System.currentTimeMillis()
         deleteMyCodes(me) { (it.getLong("expiresAt") ?: 0) < now }
-        if (familyId != null) {
+        for (familyId in familyIds) {
             deleteAll(guard { family(familyId).collection("sessions").whereLessThan("expireAt", Timestamp.now()).get() }.documents)
         }
     }
@@ -158,7 +159,7 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
         runCatching { deleteMyCodes(me) { true } }
         val fid = familyId ?: db.collection("families").document().id
         guard { family(fid).set(mapOf("createdAt" to FieldValue.serverTimestamp()), SetOptions.merge()) }
-        guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone)) }
+        guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone, "joinedAt" to FieldValue.serverTimestamp())) }
         // Another family may hold the same 6 numbers right now: the rules refuse overwriting a
         // code, so pick another. With many families this happens now and then.
         repeat(5) { attempt ->
@@ -185,7 +186,7 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
         val snap = guard { db.collection("pairCodes").document(code.filter(Char::isDigit)).get() }
         if (!snap.exists() || (snap.getLong("expiresAt") ?: 0) < System.currentTimeMillis()) return null
         val fid = snap.getString("familyId") ?: return null
-        guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone)) }
+        guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone, "joinedAt" to FieldValue.serverTimestamp())) }
         // Used once: delete it now rather than leave a name and number behind.
         runCatching { guard(5_000) { db.collection("pairCodes").document(code.filter(Char::isDigit)).delete() } }
         return Linked(fid, snap.getString("memberId")!!, snap.getString("name") ?: "", snap.getString("phone") ?: "")
@@ -195,17 +196,18 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
     fun members(familyId: String): Flow<List<Linked>> = callbackFlow {
         val reg = family(familyId).collection("members").addSnapshotListener { snap, err ->
             if (err != null) { close(translate(err)); return@addSnapshotListener }
-            trySend(snap!!.documents.map { Linked(familyId, it.id, it.getString("name") ?: "", it.getString("phone") ?: "") })
+            trySend(snap!!.documents.map { Linked(familyId, it.id, it.getString("name") ?: "", it.getString("phone") ?: "", it.getTimestamp("joinedAt")?.toDate()?.time ?: 0) })
         }
         awaitClose { reg.remove() }
     }
 
     // ---- Asking (your phone) ---------------------------------------------------------------
 
-    fun channel(familyId: () -> String?): LiveChannel = object : LiveChannel {
+    /** [familyId] gives the live family of the person being asked. */
+    fun channel(familyId: (Person) -> String?): LiveChannel = object : LiveChannel {
 
         override suspend fun requestLive(person: Person): String {
-            val fid = familyId() ?: throw LiveUnavailableException("Not linked")
+            val fid = familyId(person) ?: throw LiveUnavailableException("Not linked")
             refreshSharedUsage()
             if (!quota.canSpend(Plugin.LIVE_SYNC, AskCoordinator.LIVE_SESSION_COST)) throw QuotaExceededException(Plugin.LIVE_SYNC)
             // The rules allow one new session a minute per phone; don't ask them for a second.
@@ -231,7 +233,7 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
         }
 
         override fun updates(person: Person, sessionId: String): Flow<LiveUpdate> {
-            val fid = familyId() ?: throw LiveUnavailableException("Not linked")
+            val fid = familyId(person) ?: throw LiveUnavailableException("Not linked")
             val ref = family(fid).collection("sessions").document(sessionId)
             return channelFlow {
                 // "Still watching": their phone stops sharing if this goes quiet (the app was closed).
@@ -255,7 +257,7 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
         }
 
         override suspend fun stopLive(person: Person, sessionId: String) {
-            val fid = familyId() ?: return
+            val fid = familyId(person) ?: return
             guard(5_000) { family(fid).collection("sessions").document(sessionId).update("status", "stopped") }
         }
     }

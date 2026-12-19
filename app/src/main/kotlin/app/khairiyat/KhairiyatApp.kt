@@ -94,7 +94,7 @@ class AppGraph(private val app: Application) {
 
     val firebase: FirebaseLive? = if (BuildConfig.HAS_FIREBASE) FirebaseLive(quota, timings) else null
 
-    private val liveChannel: LiveChannel = firebase?.channel { settings.flow.value.familyId } ?: NoLive
+    private val liveChannel: LiveChannel = firebase?.channel { p -> p.familyId ?: settings.flow.value.familyId } ?: NoLive
     val naming = PlaceNaming(mode, quota, GoogleStreetNames(app, BuildConfig.MAPS_API_KEY).takeIf { BuildConfig.MAPS_API_KEY.isNotBlank() })
 
     val asker = AskCoordinator(mode, quota, liveChannel, texts, now)
@@ -130,7 +130,7 @@ class AppGraph(private val app: Application) {
         // Keep the shared allowance count fresh while live.
         scope.launch {
             if (mode.state.value.isLive) runCatching { firebase?.refreshSharedUsage() }
-            runCatching { firebase?.cleanUp(settings.current().familyId) }
+            runCatching { firebase?.cleanUp(settings.current().families) }
         }
     }
 

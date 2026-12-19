@@ -14,7 +14,10 @@ data class Fix(
     val fresh: Boolean = true,
 )
 
-/** Someone in the family. [liveMemberId] is set once their phone is linked for the live map. */
+/**
+ * Someone in the family. One person can be on both lists: [canAsk] (they can find you) and
+ * [findable] (you can find them). [liveMemberId] is set once their phone is linked for the live map.
+ */
 data class Person(
     val id: String,
     val name: String,
@@ -26,7 +29,19 @@ data class Person(
      * written in it, so a son set to English and a mother set to Punjabi each read their own.
      */
     val language: ReplyLanguage? = null,
-)
+    val findable: Boolean = false,
+    /** The family code on their phone, for asking them. Null on old setups: then the phone's own code. */
+    val code: String? = null,
+    /** The live map family their phone made, when you linked to it. */
+    val familyId: String? = null,
+) {
+    /**
+     * You linked to their phone, so you can see them live. [liveMemberId] alone isn't enough: on a
+     * phone that does both, it can also mean they linked to yours (to find you). Old setups had no
+     * [code] and kept one family for the phone.
+     */
+    val liveToThem get() = liveMemberId != null && (familyId != null || code == null)
+}
 
 data class SavedPlace(
     val id: String,

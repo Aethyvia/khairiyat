@@ -43,6 +43,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -331,5 +332,13 @@ class FallbackTest {
         assertEquals(tr.answer(settings(), ReplyLanguage.PUNJABI), fixed.body)
         assertTrue(fixed.body.startsWith(Phrasebook.of(ReplyLanguage.PUNJABI).prefix))
         assertEquals(ReplyLanguage.PUNJABI, settings().languageFor(noor.copy(language = ReplyLanguage.ENGLISH)))
+    }
+
+    @Test
+    fun liveOnlyWhenLinkedToTheirPhone() {
+        assertTrue("old setup, one family", mum.liveToThem)
+        assertTrue("linked to their family", mum.copy(code = "1234", familyId = "f1").liveToThem)
+        // They linked to this phone to find it; this phone never linked to theirs.
+        assertFalse("other direction only", mum.copy(code = "1234").liveToThem)
     }
 }

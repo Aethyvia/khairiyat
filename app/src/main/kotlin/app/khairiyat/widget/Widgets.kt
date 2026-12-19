@@ -49,7 +49,7 @@ class MumWidget : AppWidgetProvider() {
 class AskerWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         val g = c.graph
-        val p = g.settings.flow.value.people.firstOrNull()
+        val p = g.settings.flow.value.finds.firstOrNull()
         val heard = p?.let { g.inbox.last.value[it.id] }
         ids.forEach { id ->
             val v = RemoteViews(c.packageName, R.layout.widget_you)

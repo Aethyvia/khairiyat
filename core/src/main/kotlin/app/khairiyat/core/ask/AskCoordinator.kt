@@ -110,7 +110,7 @@ class AskCoordinator(
     private val timings: AskTimings = AskTimings(),
 ) {
     fun ask(person: Person, familyCode: String): Flow<AskEvent> = channelFlow {
-        val canGoLive = mode.state.value.isLive && person.liveMemberId != null
+        val canGoLive = mode.state.value.isLive && person.liveToThem
         if (canGoLive && !quota.canSpend(Plugin.LIVE_SYNC, LIVE_SESSION_COST)) {
             // About to run out: don't start a session that can't finish.
             send(AskEvent.Asking(Via.TEXT, now()))

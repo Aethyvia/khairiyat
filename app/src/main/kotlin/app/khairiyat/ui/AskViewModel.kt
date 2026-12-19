@@ -64,7 +64,7 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = _ui.value?.copy(phase = Phase.LIVE_ENDED)
     }
 
-    private fun familyCodeFor(p: Person) = g.settings.flow.value.familyCode
+    private fun familyCodeFor(p: Person) = p.code ?: g.settings.flow.value.familyCode
 
     private fun reduce(s: AskUi, e: AskEvent): AskUi = when (e) {
         is AskEvent.Asking -> s.copy(via = e.via, startedAt = e.at)

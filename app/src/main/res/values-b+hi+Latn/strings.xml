@@ -17,6 +17,7 @@
     <string name="save">Save karein</string>
     <string name="cancel">Cancel</string>
     <string name="remove">Hatayein</string>
+    <string name="remove_q">%1$s ko hatayein?</string>
     <string name="add">Add</string>
     <string name="call">Call</string>
     <string name="call_x">%1$s ko call</string>
