@@ -51,7 +51,7 @@ Play needs a public privacy policy URL. The pages are in this repository's `docs
 
 They are served by **GitHub Pages** from this repository, once it is public:
 1. Make the repository public: github.com/alymurtza/khairiyat → Settings → General → Danger Zone → Change visibility → Public.
-2. Settings → Pages → Source: "Deploy from a branch", branch `texts-only` (later `main`, once this work is merged), folder `/docs`. Save.
+2. Settings → Pages → Source: "Deploy from a branch", branch `main`, folder `/docs` (already set). Save.
 3. After a minute the pages are at `https://alymurtza.github.io/khairiyat/privacy.html` and `https://alymurtza.github.io/khairiyat/delete.html`.
 4. Put the privacy URL in Play Console (App content → Privacy policy).
 
@@ -79,7 +79,7 @@ After edits, run `python3 tools/make_strings.py` and `./gradlew -PcoreOnly :core
 
 Use at least two Android phones with SIM cards and SMS balance. Ideally one older Android 8 or 9 phone, and one popular brand (Infinix, Tecno, Xiaomi, Oppo, Vivo or Samsung, since their battery savers are the usual problem).
 
-Install a debug build with `./gradlew installDebug`, or in Android Studio press Run.
+The easiest way is through Play itself: upload the release to **Internal testing** (step 8.4) and install it from the Play link on each phone. Your closed-test testers (step 8.5) then run this same list on their own phones. Or install a debug build directly with `./gradlew installDebug`.
 
 - [ ] Setup on both phones: Mum shares, you find. Permissions, the battery step, the self-test.
 - [ ] Ask by text with mobile data **off** on both phones. The reply arrives and the map link opens.
