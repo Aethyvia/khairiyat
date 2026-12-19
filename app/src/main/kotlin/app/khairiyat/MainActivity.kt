@@ -25,6 +25,7 @@ import app.khairiyat.ui.AskViewModel
 import app.khairiyat.ui.screens.AccessScreen
 import app.khairiyat.ui.screens.AddPersonScreen
 import app.khairiyat.ui.screens.AskFlow
+import app.khairiyat.ui.screens.AnswerScreen
 import app.khairiyat.ui.screens.FindListScreen
 import app.khairiyat.ui.screens.AskerHome
 import app.khairiyat.ui.screens.AwakeScreen
@@ -116,6 +117,7 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         }
         composable("ask/{id}") { AskFlow(nav, it.arguments?.getString("id") ?: "", ask, follow = false) }
         composable("follow/{id}") { AskFlow(nav, it.arguments?.getString("id") ?: "", ask, follow = true) }
+        composable("answer/{id}") { AnswerScreen(nav, it.arguments?.getString("id") ?: "", ask) }
         composable("help/{id}") { HelpAlertScreen(nav, it.arguments?.getString("id") ?: "") }
         // 3. Mum's phone
         composable("mum_home") { MumHome(nav) }

@@ -9,6 +9,7 @@ S = {
 "ch_alerts": ("Alerts", "اطلاعات", "Ittila'at"),
 "ch_help": ("Help calls", "مدد کی پکار", "Madad ki pukar"),
 "back": ("Back", "واپس", "Wapas"),
+"see_answer": ("See full answer", "پورا جواب دیکھیں", "Poora jawab dekhein"),
 "listen": ("Listen", "سنیں", "Sunein"),
 "settings": ("Settings", "ترتیبات", "Settings"),
 "start": ("Start", "شروع کریں", "Shuru karein"),

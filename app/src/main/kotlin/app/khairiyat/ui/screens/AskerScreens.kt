@@ -129,7 +129,10 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
             Pill(stringResource(R.string.add), KIcons.Plus, { nav.navigate("add_person") }, bg = K.c.paleYellow)
         }
         Text(stringResource(R.string.wheres_x, first.name), style = K.t.hero, color = K.c.navy)
-        Card(padding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
+        val seeLabel = stringResource(R.string.see_answer)
+        Card(padding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+            modifier = if (h?.at != null) Modifier.clip(RoundedCornerShape(24.dp))
+                .clickable(onClickLabel = seeLabel) { nav.navigate("answer/${first.id}") } else Modifier) {
             val at = h?.at
             Radar(first.name, if (me != null && at != null) Geo.bearingDeg(me!!, at) else null,
                 if (me != null && at != null) Geo.distanceM(me!!, at) else null, Modifier.height(300.dp))
@@ -138,6 +141,10 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
                     h?.let { if (Duration.between(it.time, Instant.now()).seconds < 60) stringResource(R.string.updated_now)
                         else DateUtils.getRelativeTimeSpanString(it.time.toEpochMilli()).toString() } ?: "", Modifier.weight(1f))
                 h?.batteryPct?.let { Fact(KIcons.Battery, "$it%", "") }
+            }
+            if (h?.at != null) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(seeLabel, style = K.t.body1, color = K.c.navy, modifier = Modifier.weight(1f))
+                Icon(KIcons.Forward, null, tint = K.c.navy)
             }
         }
         BigButton(stringResource(R.string.ask_where_x, first.name), KIcons.Send, { nav.navigate("ask/${first.id}") }, holdable = false)
@@ -227,6 +234,20 @@ fun AskFlow(nav: NavController, personId: String, vm: AskViewModel, follow: Bool
         Phase.PAUSED -> PausedScreen(nav, u)
         Phase.NO_REPLY -> NoReplyScreen(nav, u, vm)
     }
+}
+
+/** The last answer from someone, in full: opened from the home card or the "answered" notification. */
+@Composable
+fun AnswerScreen(nav: NavController, personId: String, vm: AskViewModel) {
+    val g = LocalContext.current.graph
+    val person = g.person(personId) ?: run { nav.popBackStack(); return }
+    val h = g.inbox.last.collectAsStateWithLifecycle().value[personId]
+    var me by remember { mutableStateOf<LatLng?>(null) }
+    LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
+    val at = h?.at ?: run { nav.popBackStack(); return }
+    val u = app.khairiyat.ui.AskUi(person, phase = if (h.kind == SmsProtocol.Kind.LAST_KNOWN) Phase.LAST_KNOWN else Phase.HERE,
+        fix = app.khairiyat.core.model.Fix(at, h.accuracyM ?: 0f, h.time, h.batteryPct), placeName = h.placeName, repliedAt = h.time, me = me)
+    ReplyScreen(nav, u, vm) { nav.navigate("ask/$personId") { popUpTo("answer/$personId") { inclusive = true } } }
 }
 
 /** 2.2 Asking: the text as it went out, its real status, then the wait for the reply. */
@@ -338,8 +359,9 @@ fun openDirections(ctx: android.content.Context, at: LatLng) {
 
 /** 2.3 / 2.4 Her reply by text: compass worked out on this phone, and a link that opens any map. */
 @Composable
-private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskViewModel) {
+private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskViewModel, askAgain: () -> Unit = { vm.ask(u.person, u.follow) }) {
     val ctx = LocalContext.current
+    val timeText = u.reply?.timeText ?: u.repliedAt?.let { Notifications.time(ctx, it) }
     val fix = u.fix ?: return
     val old = u.phase == Phase.LAST_KNOWN
     val me = u.me
@@ -364,10 +386,10 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
                 BigButton(stringResource(R.string.call_x, u.person.name), KIcons.Call, { MumActions.call(ctx, u.person.phone) })
             } else if (old) Text(stringResource(R.string.no_gps_explain), style = K.t.body1, color = K.c.navy)
             val rel = me?.let { Geo.relative(it, fix.at) }
-            Text(listOfNotNull(rel, u.reply?.timeText?.let { stringResource(R.string.texted_at, it) }).joinToString(" · "),
+            Text(listOfNotNull(rel, timeText?.let { stringResource(R.string.texted_at, it) }).joinToString(" · "),
                 style = K.t.small, color = K.c.muted)
             Row {
-                val seenAt = u.reply?.timeText
+                val seenAt = timeText
                 if (old && seenAt != null) Fact(KIcons.Clock, seenAt, stringResource(R.string.last_seen), Modifier.weight(1f))
                 Fact(KIcons.Pin, prec, precSub, Modifier.weight(1f))
                 fix.batteryPct?.let { Fact(KIcons.Battery, "$it%", stringResource(R.string.her_battery), Modifier.weight(1f)) }
@@ -379,7 +401,7 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
             BigButton(stringResource(R.string.open_google_maps), KIcons.Pin, { openMap(ctx, fix.at, u.person.name) })
             BigButton(stringResource(R.string.directions), KIcons.Directions, { openDirections(ctx, fix.at) }, bg = K.c.white, fg = K.c.navy, height = 60.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigButton(stringResource(R.string.ask_again), KIcons.Send, { vm.ask(u.person, u.follow) }, Modifier.weight(1f), bg = K.c.yellow, fg = K.c.navy, height = 60.dp)
+                BigButton(stringResource(R.string.ask_again), KIcons.Send, askAgain, Modifier.weight(1f), bg = K.c.yellow, fg = K.c.navy, height = 60.dp)
                 BigButton(stringResource(R.string.call), KIcons.Call, { MumActions.call(ctx, u.person.phone) }, Modifier.weight(1f), bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
             }
         }

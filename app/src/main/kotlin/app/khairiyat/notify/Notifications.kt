@@ -164,7 +164,7 @@ object Notifications {
         val title = c.getString(R.string.n_answered, who.name)
         val detail = listOfNotNull(reply.placeName, reply.timeText, reply.batteryPct?.let { c.getString(R.string.battery_x, it) }).joinToString(" · ")
         // One per person, updated in place, so updates by text don't stack up or buzz each minute.
-        val n = base(c, CH_ALERTS, title, detail).setOnlyAlertOnce(true).setContentIntent(open(c, "home", 80))
+        val n = base(c, CH_ALERTS, title, detail).setOnlyAlertOnce(true).setContentIntent(open(c, "answer/${who.id}", 80 + who.id.hashCode()))
         reply.at?.let { at ->
             val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${at.lat},${at.lng}?q=${at.lat},${at.lng}(${Uri.encode(who.name)})"))
             n.addAction(0, c.getString(R.string.open_maps), PendingIntent.getActivity(c, 81 + who.id.hashCode() % 1000, geo,
