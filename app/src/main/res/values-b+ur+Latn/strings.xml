@@ -45,9 +45,12 @@
     <string name="feat_free_forever">Hamesha muft</string>
     <string name="welcome_note">Taqreeban 5 minute. Ammi ke saath mil kar karein.</string>
     <string name="lang_title">Ek message se ghar walon ko dhoondein</string>
-    <string name="lang_sub_live">Internet istemal karta hai. Ek mushtarka had tak muft, phir messages par chala jata hai.</string>
+    <string name="lang_sub_live">Internet par live naqsha. Messages hamesha chalte hain.</string>
     <string name="lang_sub_texts">Internet ke baghair chalta hai. Sirf messages ka kharcha hai.</string>
     <string name="choose_language">Apni zabaan chunein</string>
+    <string name="english_letters">Angrezi huroof</string>
+    <string name="english_letters_all">Screen aur messages</string>
+    <string name="english_letters_texts">Aap ke bheje messages</string>
     <string name="bigger_text">Likhai bari karein</string>
     <string name="change_later">Baad mein badal sakte hain</string>
     <string name="role_title">Yeh phone kaun istemal karta hai?</string>

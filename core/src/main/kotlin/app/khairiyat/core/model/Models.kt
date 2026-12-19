@@ -48,7 +48,11 @@ enum class ReplyLanguage(val tag: String, val nativeName: String, val latin: Boo
     PASHTO("ps", "پښتو", false),
     HINDI("hi", "हिन्दी", false),
     BENGALI("bn", "বাংলা", false),
-    ARABIC("ar", "العربية", false);
+    ARABIC("ar", "العربية", false),
+    // The same languages in English letters, for texts. Screens stay in their own script.
+    ROMAN_PUNJABI("pa-Latn", "Roman Punjabi", true),
+    ROMAN_SINDHI("sd-Latn", "Roman Sindhi", true),
+    ROMAN_PASHTO("ps-Latn", "Roman Pashto", true);
 
     companion object {
         fun forTag(tag: String): ReplyLanguage = entries.firstOrNull { it.tag == tag } ?: ROMAN_URDU

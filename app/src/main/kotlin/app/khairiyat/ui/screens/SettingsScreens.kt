@@ -76,7 +76,7 @@ fun SettingsScreen(nav: NavController) {
         }
         if (s.role.asks) NavRow(stringResource(R.string.people_you_ask), Notifications.names(ctx, s.people.map { it.name }, ""), { nav.navigate("add_person") }, KIcons.Send)
         NavRow(stringResource(R.string.accessibility), stringResource(R.string.access_summary), { nav.navigate("access") }, KIcons.TextSize)
-        NavRow(stringResource(R.string.language), ReplyLanguage.entries.firstOrNull { it.tag == s.language }?.nativeName ?: s.language,
+        NavRow(stringResource(R.string.language), LangChoice.label(s.language, s.replyLanguage, stringResource(R.string.english_letters)),
             { nav.navigate("language_edit") }, KIcons.Globe)
 
         Text(stringResource(R.string.for_helper), style = K.t.h2, color = K.c.navy, modifier = Modifier.padding(top = 12.dp))

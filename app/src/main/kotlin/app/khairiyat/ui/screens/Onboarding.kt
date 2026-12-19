@@ -131,46 +131,95 @@ private fun Bullet(icon: androidx.compose.ui.graphics.vector.ImageVector, text: 
     }
 }
 
-/** 1.3 Language and text size, first, so everything after is readable. */
+/** A language on the language page: its own script, and its English-letters version if there is one. */
+data class LangChoice(
+    val name: String, val english: String?, val tag: String, val reply: ReplyLanguage,
+    val latinTag: String? = null, val latinReply: ReplyLanguage? = null,
+) {
+    val hasLatin get() = latinReply != null
+    /** Screens change too (Urdu, Hindi), not only the texts (Punjabi, Sindhi, Pashto keep their script). */
+    val latinScreens get() = latinTag != null && latinTag != tag
+
+    companion object {
+        val all = listOf(
+            LangChoice("English", null, "en", ReplyLanguage.ENGLISH),
+            LangChoice("اردو", "Urdu", "ur", ReplyLanguage.URDU, "ur-Latn", ReplyLanguage.ROMAN_URDU),
+            LangChoice("پنجابی", "Punjabi", "pa-Arab", ReplyLanguage.PUNJABI, "pa-Arab", ReplyLanguage.ROMAN_PUNJABI),
+            LangChoice("سنڌي", "Sindhi", "sd", ReplyLanguage.SINDHI, "sd", ReplyLanguage.ROMAN_SINDHI),
+            LangChoice("پښتو", "Pashto", "ps", ReplyLanguage.PASHTO, "ps", ReplyLanguage.ROMAN_PASHTO),
+            // Hindi in English letters is the same Hindustani as Roman Urdu.
+            LangChoice("हिन्दी", "Hindi", "hi", ReplyLanguage.HINDI, "hi-Latn", ReplyLanguage.ROMAN_URDU),
+            LangChoice("বাংলা", "Bengali", "bn", ReplyLanguage.BENGALI),
+            LangChoice("العربية", "Arabic", "ar", ReplyLanguage.ARABIC),
+        )
+
+        /** The choice and whether English letters are on, from what is saved. */
+        fun of(tag: String, reply: ReplyLanguage): Pair<LangChoice, Boolean> {
+            val c = all.firstOrNull { it.latinScreens && it.latinTag == tag }?.let { return it to true }
+                ?: all.firstOrNull { it.tag == tag } ?: all[1]
+            return c to (c.latinReply != null && reply == c.latinReply)
+        }
+
+        /** "اردو · English letters", for the Settings row. */
+        fun label(tag: String, reply: ReplyLanguage, lettersWord: String): String {
+            val (c, latin) = of(tag, reply)
+            return if (latin) "${c.name} · $lettersWord" else c.name
+        }
+    }
+}
+
+/** 1.3 Language and text size, first, so everything after is readable. Also Settings > Language. */
 @Composable
 fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
     val g = LocalContext.current.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val title = stringResource(R.string.lang_title)
-    KScreen {
+    val (current, latin) = LangChoice.of(s.language, s.replyLanguage)
+    fun apply(c: LangChoice, englishLetters: Boolean) {
+        val on = englishLetters && c.hasLatin
+        val tag = if (on) c.latinTag!! else c.tag
+        scope.launch {
+            g.settings.update { it.copy(language = tag, replyLanguage = if (on) c.latinReply!! else c.reply) }
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+        }
+    }
+    val title = stringResource(if (inSettings) R.string.language else R.string.lang_title)
+    KScreen(bottom = if (inSettings) null else ({ BigButton(stringResource(R.string.start), KIcons.ArrowRight, { nav.navigate("role") }) })) {
         TopBar(if (inSettings) ({ nav.popBackStack() }) else null, title, leading = if (inSettings) null else ({ Logo() }))
-        Text(title, style = K.t.hero, color = K.c.navy)
-        Text(stringResource(if (liveOffered) R.string.lang_sub_live else R.string.lang_sub_texts), style = K.t.body1, color = K.c.navy)
+        Text(title, style = if (inSettings) K.t.h1 else K.t.hero, color = K.c.navy)
+        if (!inSettings) Text(stringResource(if (liveOffered) R.string.lang_sub_live else R.string.lang_sub_texts), style = K.t.body1, color = K.c.navy)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(KIcons.Globe, null, tint = K.c.navy, modifier = Modifier.size(28.dp))
             Text(stringResource(R.string.choose_language), style = K.t.title, color = K.c.navy)
         }
         // The app's screens and the texts it sends, in the same language. Texts can be changed
-        // separately in Settings > Reply text (Roman Urdu fits in one text, so costs least).
-        ReplyLanguage.entries.forEach { lang ->
-            val on = s.language == lang.tag
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 66.dp).clip(RoundedCornerShape(22.dp))
-                    .background(if (on) K.c.navy else K.c.white).clickable {
-                        scope.launch {
-                            g.settings.update { it.copy(language = lang.tag, replyLanguage = lang) }
-                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(lang.tag))
-                        }
-                    }.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        // separately in Settings > Reply text.
+        LangChoice.all.forEach { c ->
+            val on = c == current
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (on) K.c.navy else K.c.white),
             ) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) K.c.yellow else K.c.lilac), contentAlignment = Alignment.Center) {
-                    Text(lang.nativeName.take(2), style = K.t.title, color = K.c.navy)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable { apply(c, latin) }.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) K.c.yellow else K.c.lilac), contentAlignment = Alignment.Center) {
+                        Text(c.name.take(2), style = K.t.title, color = K.c.navy)
+                    }
+                    Text(c.name, style = K.t.button, color = if (on) K.c.white else K.c.navy, modifier = Modifier.weight(1f))
+                    // Its name in English, for the family member helping with setup.
+                    c.english?.let { Text(it, style = K.t.small, color = if (on) K.c.white else K.c.muted) }
                 }
-                Text(lang.nativeName, style = K.t.button, color = if (on) K.c.white else K.c.navy, modifier = Modifier.weight(1f))
-                if (lang.tag != "en" && lang.tag != "ur-Latn") Text(lang.tag, style = K.t.small, color = if (on) K.c.white else K.c.muted)
+                if (on && c.hasLatin) {
+                    ToggleRow(stringResource(R.string.english_letters),
+                        stringResource(if (c.latinScreens) R.string.english_letters_all else R.string.english_letters_texts),
+                        latin, { apply(c, !latin) }, bg = K.c.paleYellow)
+                }
             }
         }
         ToggleRow(stringResource(R.string.bigger_text), stringResource(R.string.change_later), s.access.textSize == 2, {
             scope.launch { g.settings.update { it.copy(access = it.access.copy(textSize = if (it.access.textSize == 2) 1 else 2)) } }
         }, icon = KIcons.TextSize)
-        if (!inSettings) BigButton(stringResource(R.string.start), KIcons.ArrowRight, { nav.navigate("role") })
     }
 }
 
@@ -253,6 +302,10 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
             ToggleRow(p.name, stringResource(if (p.canAsk) R.string.can_ask else R.string.cant_ask), p.canAsk, {
                 scope.launch { g.settings.update { st -> st.copy(people = st.people.map { if (it.id == p.id) it.copy(canAsk = !it.canAsk) else it }) } }
             }, bg = if (p.canAsk) K.c.white else K.c.lilac)
+            // Two steps (switch off, then Remove), so one stray tap never drops someone.
+            if (!p.canAsk) Pill(stringResource(R.string.remove), KIcons.Close, {
+                scope.launch { g.settings.update { st -> st.copy(people = st.people.filterNot { it.id == p.id }) } }
+            })
         }
         Pill(stringResource(R.string.add_from_contacts), KIcons.Plus, pick, bg = K.c.white)
         Card(bg = K.c.navy) {

@@ -75,16 +75,20 @@ fun KScreen(
     bg: Color = K.c.yellow,
     scroll: Boolean = true,
     gap: Dp = 16.dp,
+    /** Stays on screen below the scrolling content, e.g. the button that moves on. */
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().background(bg)) {
+    Column(Modifier.fillMaxSize().background(bg).safeDrawingPadding()) {
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding()
+            Modifier.weight(1f).fillMaxWidth()
                 .let { if (scroll) it.verticalScroll(rememberScrollState()) else it }
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(gap),
             content = content,
         )
+        if (bottom != null) Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(gap), content = bottom)
     }
 }
 

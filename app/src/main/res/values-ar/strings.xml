@@ -45,9 +45,12 @@
     <string name="feat_free_forever">Free forever</string>
     <string name="welcome_note">Takes about 5 minutes. Do it together with Mum.</string>
     <string name="lang_title">Find your family with one text</string>
-    <string name="lang_sub_live">Uses the internet. Free up to a shared limit, then it switches to texts.</string>
+    <string name="lang_sub_live">Live map over the internet. Texts always work.</string>
     <string name="lang_sub_texts">Works without internet. Only the texts cost anything.</string>
     <string name="choose_language">اختر لغتك</string>
+    <string name="english_letters">English letters</string>
+    <string name="english_letters_all">Screens and texts</string>
+    <string name="english_letters_texts">Texts you send</string>
     <string name="bigger_text">Make text bigger</string>
     <string name="change_later">You can change this later</string>
     <string name="role_title">من يستخدم هذا الهاتف؟</string>

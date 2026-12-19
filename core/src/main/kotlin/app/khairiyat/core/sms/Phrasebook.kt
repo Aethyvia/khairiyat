@@ -51,7 +51,8 @@ object Phrasebook {
             mistake = "I'm fine, it was a mistake", pleaseCall = "Please call",
             needsFixing = "%s's phone needs fixing. Open Khairiyat on it",
             compass = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"),
-            rightHere = "right here", whereWords = listOf("location", "loc", "where"),
+            // Bengali and Arabic typed in English letters get an English answer.
+            rightHere = "right here", whereWords = listOf("location", "loc", "where", "kothay", "kothai", "wein", "wain", "ayna"),
         ),
         ReplyLanguage.ROMAN_URDU to Phrases(
             prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nahi",
@@ -130,6 +131,36 @@ object Phrasebook {
             needsFixing = "هاتف %s يحتاج إصلاح. افتح خيريت عليه",
             compass = listOf("شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"),
             rightHere = "قريب جدا", whereWords = listOf("أين", "وين", "اين"),
+        ),
+        ReplyLanguage.ROMAN_PUNJABI to Phrases(
+            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nai",
+            lastSeen = "Akhri vaar %1\$s", lastSeenPlace = "Akhri vaar %1\$s %2\$s",
+            notSharing = "Hune share nai", backAt = "%s tak wapas", help = "MADAD KARO!", comeGetMe = "Mainu lain aao",
+            reached = "Appar gaye", batteryLow = "Battery ghatt (%d%%)", comingTail = " aa rahe ne",
+            mistake = "Main theek aan, ghalti naal hoya", pleaseCall = "Phone karo",
+            needsFixing = "%s da phone theek karna ae. Ohde te Khairiyat kholo",
+            compass = listOf("shumal", "shumal-mashriq", "mashriq", "junoob-mashriq", "junoob", "junoob-maghrib", "maghrib", "shumal-maghrib"),
+            rightHere = "bilkul kol", whereWords = listOf("kithe", "kithay", "kitthe"),
+        ),
+        ReplyLanguage.ROMAN_SINDHI to Phrases(
+            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS na aahe",
+            lastSeen = "Aakhri dafo %1\$s", lastSeenPlace = "Aakhri dafo %1\$s %2\$s",
+            notSharing = "Hin waqt share na", backAt = "%s taain wapas", help = "MADAD KAYO!", comeGetMe = "Mukhe watan acho",
+            reached = "Pahuchi viya", batteryLow = "Battery ghat aahe (%d%%)", comingTail = " achi rahiya aahin",
+            mistake = "Maan theek aahiyan, ghalti saan thiyo", pleaseCall = "Phone kayo",
+            needsFixing = "%s jo phone theek karno aahe. Un te Khairiyat kholyo",
+            compass = listOf("utar", "utar-obhar", "obhar", "dakhan-obhar", "dakhan", "dakhan-olah", "olah", "utar-olah"),
+            rightHere = "bilkul wejho", whereWords = listOf("kithi", "kitthi"),
+        ),
+        ReplyLanguage.ROMAN_PASHTO to Phrases(
+            prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nishta",
+            lastSeen = "Wrusti zal %1\$s", lastSeenPlace = "Wrusti zal %1\$s %2\$s",
+            notSharing = "Os sharikawal nishta", backAt = "Tar %s pore berta", help = "MARASTA!", comeGetMe = "Ma pase rasha",
+            reached = "Wraseydal", batteryLow = "Battery kama da (%d%%)", comingTail = " rawan di",
+            mistake = "Za kha yam, pa ghalti wesho", pleaseCall = "Zang wawaha",
+            needsFixing = "Da %s telephone jorawal ghwari. Pa hagha Khairiyat pranize",
+            compass = listOf("shamal", "shamal-khatiz", "khatiz", "sweil-khatiz", "sweil", "sweil-lwediz", "lwediz", "shamal-lwediz"),
+            rightHere = "hamdalta nizde", whereWords = listOf("cherta", "chirta", "charta"),
         ),
     )
 

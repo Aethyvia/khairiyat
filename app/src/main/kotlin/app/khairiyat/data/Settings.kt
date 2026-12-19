@@ -50,7 +50,7 @@ data class AppSettings(
     val tellOnArrive: Boolean = true,
     val pausedUntil: Instant? = null,
     /** The language this phone writes texts in: its requests, and replies to people not yet heard from. */
-    val replyLanguage: ReplyLanguage = ReplyLanguage.ROMAN_URDU,
+    val replyLanguage: ReplyLanguage = ReplyLanguage.ENGLISH, // matches the default screens; the language page sets both
     /** Answer each person in the language their own phone asked in (a son in English, Dadi in Urdu). */
     val matchAsker: Boolean = true,
     /** Subscription id of the SIM to text from, or -1 for the phone's default. */

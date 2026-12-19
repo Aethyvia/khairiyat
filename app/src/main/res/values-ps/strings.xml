@@ -45,9 +45,12 @@
     <string name="feat_free_forever">ہمیشہ مفت</string>
     <string name="welcome_note">تقریباً 5 منٹ۔ امی کے ساتھ مل کر کریں۔</string>
     <string name="lang_title">ایک پیغام سے گھر والوں کو ڈھونڈیں</string>
-    <string name="lang_sub_live">انٹرنیٹ استعمال کرتا ہے۔ ایک مشترکہ حد تک مفت، پھر پیغامات پر چلا جاتا ہے۔</string>
+    <string name="lang_sub_live">انٹرنیٹ پر لائیو نقشہ۔ پیغامات ہمیشہ چلتے ہیں۔</string>
     <string name="lang_sub_texts">انٹرنیٹ کے بغیر چلتا ہے۔ صرف پیغامات کا خرچ ہے۔</string>
     <string name="choose_language">خپله ژبه وټاکئ</string>
+    <string name="english_letters">انگریزی حروف</string>
+    <string name="english_letters_all">اسکرین اور پیغامات</string>
+    <string name="english_letters_texts">آپ کے بھیجے پیغامات</string>
     <string name="bigger_text">لکھائی بڑی کریں</string>
     <string name="change_later">بعد میں بدل سکتے ہیں</string>
     <string name="role_title">دا تلیفون څوک کاروي؟</string>
