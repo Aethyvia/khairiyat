@@ -80,9 +80,9 @@ object Notifications {
 
     /** Mum's ongoing notification: only Khairiyat's own buttons, no Help (that stays behind the countdown). */
     fun sharing(c: Context, s: AppSettings): Notification {
-        val first = s.helpers.firstOrNull()?.name ?: c.getString(R.string.family)
+        val who = names(c, s.helpers.map { it.name })
         val paused = s.pausedUntil?.takeIf { it.isAfter(java.time.Instant.now()) }
-        val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, first)
+        val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, who)
         return base(c, CH_SHARING, c.getString(R.string.n_sharing_title), text)
             .setOngoing(true).setSilent(true)
             .setContentIntent(open(c, "mum_home", 10))
@@ -177,6 +177,14 @@ object Notifications {
             else -> return
         }
         post(c, MODE_ID, base(c, CH_SHARING, title, text).setContentIntent(open(c, "live_status", 80)).setAutoCancel(true).build())
+    }
+
+    /** "Ali", "Ali and Sana", or "Ali, Sana and 3 more": never a long list of names. */
+    fun names(c: Context, names: List<String>, none: String = c.getString(R.string.family)): String = when (names.size) {
+        0 -> none
+        1 -> names[0]
+        2 -> c.getString(R.string.names_two, names[0], names[1])
+        else -> c.getString(R.string.names_more, names[0], names[1], names.size - 2)
     }
 
     fun time(c: Context, t: java.time.Instant): String =

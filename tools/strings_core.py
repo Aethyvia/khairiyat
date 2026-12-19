@@ -200,7 +200,10 @@ S = {
 
 # Mum's phone
 "can_find_you": ("%1$s can find you", "%1$s آپ کو ڈھونڈ سکتے ہیں", "%1$s aap ko dhoond sakte hain"),
+"names_two": ("%1$s and %2$s", "%1$s اور %2$s", "%1$s aur %2$s"),
+"names_more": ("%1$s, %2$s and %3$d more", "%1$s، %2$s اور %3$d مزید", "%1$s, %2$s aur %3$d mazeed"),
 "when_asks": ("When %1$s asks, your phone tells them where you are.", "جب %1$s پوچھیں، آپ کا فون بتا دیتا ہے آپ کہاں ہیں۔", "Jab %1$s poochein, aap ka phone bata deta hai aap kahan hain."),
+"when_any_asks": ("When any of them asks, your phone tells them where you are.", "جب ان میں سے کوئی پوچھے، آپ کا فون بتا دیتا ہے آپ کہاں ہیں۔", "Jab in mein se koi poochhe, aap ka phone bata deta hai aap kahan hain."),
 "help_still_works": ("Help still works while paused.", "رکنے کے دوران بھی مدد چلتی ہے۔", "Rukne ke dauran bhi Madad chalti hai."),
 "reached": ("I've reached", "میں پہنچ گئی", "Main pahunch gayi"),
 "reached_sub": ("Tells %1$s where you are", "%1$s کو بتاتا ہے آپ کہاں ہیں", "%1$s ko batata hai aap kahan hain"),

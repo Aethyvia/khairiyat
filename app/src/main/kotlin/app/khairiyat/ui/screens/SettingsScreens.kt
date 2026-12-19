@@ -69,12 +69,12 @@ fun SettingsScreen(nav: NavController) {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
         if (s.role.shares) {
-            NavRow(stringResource(R.string.people_who_ask), s.helpers.joinToString(", ") { it.name }, { nav.navigate("people_edit") }, KIcons.Heart)
+            NavRow(stringResource(R.string.people_who_ask), Notifications.names(ctx, s.helpers.map { it.name }, ""), { nav.navigate("people_edit") }, KIcons.Heart)
             NavRow(stringResource(R.string.saved_places), stringResource(R.string.n_places, s.places.size), { nav.navigate("places") }, KIcons.Pin)
             NavRow(stringResource(R.string.pause_sharing), if (paused != null) stringResource(R.string.paused_until, Notifications.time(ctx, paused))
                 else stringResource(R.string.sharing_on), { nav.navigate("pause") }, KIcons.Pause)
         }
-        if (s.role.asks) NavRow(stringResource(R.string.people_you_ask), s.people.joinToString(", ") { it.name }, { nav.navigate("add_person") }, KIcons.Send)
+        if (s.role.asks) NavRow(stringResource(R.string.people_you_ask), Notifications.names(ctx, s.people.map { it.name }, ""), { nav.navigate("add_person") }, KIcons.Send)
         NavRow(stringResource(R.string.accessibility), stringResource(R.string.access_summary), { nav.navigate("access") }, KIcons.TextSize)
         NavRow(stringResource(R.string.language), ReplyLanguage.entries.firstOrNull { it.tag == s.language }?.nativeName ?: s.language,
             { nav.navigate("language_edit") }, KIcons.Globe)

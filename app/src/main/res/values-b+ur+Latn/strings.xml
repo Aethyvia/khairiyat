@@ -194,7 +194,10 @@
     <string name="im_coming">Main aa raha hoon</string>
     <string name="coming_tells_all">\"Main aa raha hoon\" baqi sab ko bhi batata hai</string>
     <string name="can_find_you">%1$s aap ko dhoond sakte hain</string>
+    <string name="names_two">%1$s aur %2$s</string>
+    <string name="names_more">%1$s, %2$s aur %3$d mazeed</string>
     <string name="when_asks">Jab %1$s poochein, aap ka phone bata deta hai aap kahan hain.</string>
+    <string name="when_any_asks">Jab in mein se koi poochhe, aap ka phone bata deta hai aap kahan hain.</string>
     <string name="help_still_works">Rukne ke dauran bhi Madad chalti hai.</string>
     <string name="reached">Main pahunch gayi</string>
     <string name="reached_sub">%1$s ko batata hai aap kahan hain</string>

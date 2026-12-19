@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -143,7 +144,8 @@ fun AskerHome(nav: NavController) {
         ModeLine(mode)
         BigButton(stringResource(if (live) R.string.see_x_live else R.string.ask_where_x, first.name), KIcons.Send,
             { nav.navigate("ask/${first.id}") }, holdable = false)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Scrolls sideways, so a big family never pushes the buttons off screen.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             s.people.drop(1).forEach { p ->
                 Column(Modifier.clickable { nav.navigate("ask/${p.id}") }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Avatar(p.name); Text(stringResource(R.string.ask_x, p.name), style = K.t.small, color = K.c.navy)

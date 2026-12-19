@@ -98,9 +98,10 @@ fun MumHome(nav: NavController) {
     val s by g.settings.flow.collectAsStateWithLifecycle()
     var sent by remember { mutableStateOf(false) }
     LaunchedEffect(sent) { if (sent) { delay(6000); sent = false } }
-    val first = s.helpers.firstOrNull()?.name ?: stringResource(R.string.family)
+    val first = Notifications.names(ctx, s.helpers.map { it.name })
     val paused = s.pausedUntil?.takeIf { it.isAfter(Instant.now()) }
-    val title = if (paused != null) stringResource(R.string.paused_until, Notifications.time(ctx, paused)) else stringResource(R.string.can_find_you, first)
+    val title = if (paused != null) stringResource(R.string.paused_until, Notifications.time(ctx, paused))
+        else stringResource(R.string.can_find_you, first)
     KScreen {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo(); Spacer(Modifier.weight(1f))
@@ -113,7 +114,11 @@ fun MumHome(nav: NavController) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = K.t.h2, color = K.c.navy)
-                    Text(stringResource(if (paused != null) R.string.help_still_works else R.string.when_asks, first), style = K.t.small, color = K.c.muted)
+                    Text(stringResource(when {
+                        paused != null -> R.string.help_still_works
+                        s.helpers.size > 1 -> R.string.when_any_asks
+                        else -> R.string.when_asks
+                    }, first), style = K.t.small, color = K.c.muted)
                 }
             }
         }
@@ -180,7 +185,7 @@ fun CountdownScreen(nav: NavController) {
             }
             Text("$left", style = K.t.hero.copy(fontSize = 96.sp, lineHeight = 96.sp), color = K.c.white)
         }
-        Text(stringResource(R.string.will_text, names.joinToString(", ").ifEmpty { first }, first), style = K.t.body1, color = K.c.white,
+        Text(stringResource(R.string.will_text, Notifications.names(ctx, names, first), first), style = K.t.body1, color = K.c.white,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.weight(1f))
         BigButton(stringResource(R.string.cancel), KIcons.Close, { nav.popBackStack() }, bg = K.c.white, fg = K.c.navy, height = 100.dp,
@@ -243,7 +248,7 @@ fun PauseScreen(nav: NavController) {
     )
     var pick by remember { mutableIntStateOf(0) }
     val until = options[pick].second.toInstant()
-    val first = s.helpers.firstOrNull()?.name ?: stringResource(R.string.family)
+    val first = Notifications.names(ctx, s.helpers.map { it.name })
     val paused = s.pausedUntil?.takeIf { it.isAfter(Instant.now()) }
     val title = stringResource(R.string.pause_sharing)
     KScreen {
@@ -297,7 +302,7 @@ fun PlacesScreen(nav: NavController) {
                 }
             }
         }
-        ToggleRow(stringResource(R.string.tell_on_arrive, s.helpers.firstOrNull()?.name ?: stringResource(R.string.family)),
+        ToggleRow(stringResource(R.string.tell_on_arrive, Notifications.names(LocalContext.current, s.helpers.map { it.name })),
             stringResource(R.string.tell_on_arrive_sub), s.tellOnArrive, {
                 scope.launch { g.settings.update { it.copy(tellOnArrive = !it.tellOnArrive) } }
             })

@@ -194,7 +194,10 @@
     <string name="im_coming">I\'m coming</string>
     <string name="coming_tells_all">\"I\'m coming\" also tells everyone else on the list</string>
     <string name="can_find_you">%1$s can find you</string>
+    <string name="names_two">%1$s and %2$s</string>
+    <string name="names_more">%1$s, %2$s and %3$d more</string>
     <string name="when_asks">When %1$s asks, your phone tells them where you are.</string>
+    <string name="when_any_asks">When any of them asks, your phone tells them where you are.</string>
     <string name="help_still_works">Help still works while paused.</string>
     <string name="reached">I\'ve reached</string>
     <string name="reached_sub">Tells %1$s where you are</string>

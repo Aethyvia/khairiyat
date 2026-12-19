@@ -138,7 +138,7 @@ class FallbackTest {
         val texts = FakeTexts()
         val live = ScriptedLive(onRequest = { tried = true }) { }
         val (ask, q) = setup(live, texts)
-        q.reportShared(Plugin.LIVE_SYNC, 18_950)
+        q.reportShared(Plugin.LIVE_SYNC, 19_000 - AskCoordinator.LIVE_SESSION_COST + 1)
         val events = ask.ask(mum, "4821").toList()
         assertTrue(!tried)
         assertEquals(AskEvent.SwitchedToTexts(FallbackReason.LIMIT_REACHED), events[1])

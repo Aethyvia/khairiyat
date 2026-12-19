@@ -194,7 +194,10 @@
     <string name="im_coming">আমি আসছি</string>
     <string name="coming_tells_all">\"I\'m coming\" also tells everyone else on the list</string>
     <string name="can_find_you">%1$s আপনাকে খুঁজে পেতে পারেন</string>
+    <string name="names_two">%1$s and %2$s</string>
+    <string name="names_more">%1$s, %2$s and %3$d more</string>
     <string name="when_asks">%1$s জিজ্ঞেস করলে আপনার ফোন জানিয়ে দেয় আপনি কোথায়।</string>
+    <string name="when_any_asks">When any of them asks, your phone tells them where you are.</string>
     <string name="help_still_works">বিরতিতেও সাহায্য কাজ করে।</string>
     <string name="reached">আমি পৌঁছে গেছি</string>
     <string name="reached_sub">%1$s-কে জানায় আপনি কোথায়</string>

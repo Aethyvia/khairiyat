@@ -21,8 +21,13 @@ service cloud.firestore {
     // The shared count of today's writes, so every phone can stop before the free plan's limit.
     match /usage/{day} {
       allow get: if signedIn();
-      allow create, update: if signedIn() && request.resource.data.keys().hasOnly(['writes'])
-        && request.resource.data.writes is int;
+      // Only small increases, so one phone can't set it high and switch the live map off for all.
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['writes'])
+        && request.resource.data.writes is int && request.resource.data.writes <= 100;
+      allow update: if signedIn() && request.resource.data.keys().hasOnly(['writes'])
+        && request.resource.data.writes is int
+        && request.resource.data.writes > resource.data.writes
+        && request.resource.data.writes <= resource.data.writes + 100;
       allow list, delete: if false;
     }
 

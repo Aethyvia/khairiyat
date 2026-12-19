@@ -12,6 +12,7 @@ import app.khairiyat.MainActivity
 import app.khairiyat.R
 import app.khairiyat.graph
 import app.khairiyat.notify.ActionReceiver
+import app.khairiyat.notify.Notifications
 
 object Widgets {
     fun refresh(c: Context) {
@@ -31,10 +32,10 @@ object Widgets {
 class MumWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         val s = c.graph.settings.flow.value
-        val first = s.helpers.firstOrNull()?.name ?: c.getString(R.string.family)
+        val who = Notifications.names(c, s.helpers.map { it.name })
         ids.forEach { id ->
             val v = RemoteViews(c.packageName, R.layout.widget_mum)
-            v.setTextViewText(R.id.w_status, c.getString(R.string.can_find_you, first))
+            v.setTextViewText(R.id.w_status, c.getString(R.string.can_find_you, who))
             v.setOnClickPendingIntent(R.id.w_reached, PendingIntent.getBroadcast(
                 c, 900, Intent(c, ActionReceiver::class.java).setAction(ActionReceiver.REACHED), PendingIntent.FLAG_IMMUTABLE))
             v.setOnClickPendingIntent(R.id.w_help, Widgets.open(c, "countdown", 901))

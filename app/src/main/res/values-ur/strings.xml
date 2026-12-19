@@ -194,7 +194,10 @@
     <string name="im_coming">میں آ رہا ہوں</string>
     <string name="coming_tells_all">\"میں آ رہا ہوں\" باقی سب کو بھی بتاتا ہے</string>
     <string name="can_find_you">%1$s آپ کو ڈھونڈ سکتے ہیں</string>
+    <string name="names_two">%1$s اور %2$s</string>
+    <string name="names_more">%1$s، %2$s اور %3$d مزید</string>
     <string name="when_asks">جب %1$s پوچھیں، آپ کا فون بتا دیتا ہے آپ کہاں ہیں۔</string>
+    <string name="when_any_asks">جب ان میں سے کوئی پوچھے، آپ کا فون بتا دیتا ہے آپ کہاں ہیں۔</string>
     <string name="help_still_works">رکنے کے دوران بھی مدد چلتی ہے۔</string>
     <string name="reached">میں پہنچ گئی</string>
     <string name="reached_sub">%1$s کو بتاتا ہے آپ کہاں ہیں</string>

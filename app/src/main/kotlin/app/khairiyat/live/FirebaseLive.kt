@@ -159,15 +159,24 @@ class FirebaseLive(private val quota: QuotaGuard, private val timings: android.c
         val fid = familyId ?: db.collection("families").document().id
         guard { family(fid).set(mapOf("createdAt" to FieldValue.serverTimestamp()), SetOptions.merge()) }
         guard { family(fid).collection("members").document(me).set(mapOf("name" to myName, "phone" to myPhone)) }
-        val code = "%06d".format(Random.nextInt(0, 1_000_000))
-        guard {
-            db.collection("pairCodes").document(code).set(mapOf(
-                "familyId" to fid, "memberId" to me, "name" to myName, "phone" to myPhone,
-                "expiresAt" to Instant.now().plusSeconds(15 * 60).toEpochMilli(),
-                "expireAt" to expireIn(15 * 60),
-            ))
+        // Another family may hold the same 6 numbers right now: the rules refuse overwriting a
+        // code, so pick another. With many families this happens now and then.
+        repeat(5) { attempt ->
+            val code = "%06d".format(Random.nextInt(0, 1_000_000))
+            try {
+                guard {
+                    db.collection("pairCodes").document(code).set(mapOf(
+                        "familyId" to fid, "memberId" to me, "name" to myName, "phone" to myPhone,
+                        "expiresAt" to Instant.now().plusSeconds(15 * 60).toEpochMilli(),
+                        "expireAt" to expireIn(15 * 60),
+                    ))
+                }
+                return code to fid
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED || attempt == 4) throw e
+            }
         }
-        return code to fid
+        error("unreachable")
     }
 
     /** On your phone: joins the family behind [code]. */

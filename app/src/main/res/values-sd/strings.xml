@@ -194,7 +194,10 @@
     <string name="im_coming">مان اچي رهيو آهيان</string>
     <string name="coming_tells_all">\"میں آ رہا ہوں\" باقی سب کو بھی بتاتا ہے</string>
     <string name="can_find_you">%1$s توهان کي ڳولي سگهي ٿو</string>
+    <string name="names_two">%1$s اور %2$s</string>
+    <string name="names_more">%1$s، %2$s اور %3$d مزید</string>
     <string name="when_asks">جڏهن %1$s پڇي، توهان جو فون کين ٻڌائي ٿو ته توهان ڪٿي آهيو.</string>
+    <string name="when_any_asks">جب ان میں سے کوئی پوچھے، آپ کا فون بتا دیتا ہے آپ کہاں ہیں۔</string>
     <string name="help_still_works">بيهاريل هجڻ تي به مدد ڪم ڪري ٿي.</string>
     <string name="reached">مان پهچي ويس</string>
     <string name="reached_sub">%1$s کي ٻڌائي ٿو ته توهان ڪٿي آهيو</string>
