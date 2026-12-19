@@ -332,7 +332,10 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
             drawCircle(Color.White, 13.dp.toPx() / 1.4f, center, style = Stroke(4f))
         }
         Text(northLabel, style = K.t.title, color = c.navy, modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
-        Text(stringResource(R.string.you), style = K.t.small, color = c.navy, modifier = Modifier.align(Alignment.Center).padding(top = 52.dp))
+        // "You" sits on the side away from the line.
+        val lineDown = bearingDeg != null && distanceM != null && cos(Math.toRadians(bearingDeg)) < -0.3
+        Text(stringResource(R.string.you), style = K.t.small, color = c.navy,
+            modifier = Modifier.align(Alignment.Center).padding(top = if (lineDown) 0.dp else 52.dp, bottom = if (lineDown) 52.dp else 0.dp))
         if (there != null && distanceM != null) {
             // The distance halfway along the line, then the name just above their dot.
             AtPoint({ w, h -> val p = there(w, h); Offset((w / 2 + p.x) / 2, (h / 2 + p.y) / 2) }, above = 0f) {
@@ -340,7 +343,8 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 8.dp, vertical = 2.dp))
             }
             val lift = with(LocalDensity.current) { 10.dp.toPx() }
-            AtPoint(there, above = lift) { PinBubble(name) }
+            // South of you the line runs up from their dot, so their name goes under the dot, clear of the line.
+            AtPoint(there, above = if (lineDown) -lift else lift) { PinBubble(name, pointUp = lineDown) }
         } else PinBubble(name, Modifier.align(Alignment.Center).padding(bottom = 110.dp))
     }
 }
@@ -348,14 +352,14 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
 /** Where they are on the radar, in pixels. Rings at ringKm and 2 * ringKm; anything farther sits at the edge. */
 private fun radarPoint(w: Float, h: Float, bearingDeg: Double, distanceM: Double, ringKm: Double): Offset {
     val r = min(w, h) / 2
-    val frac = (distanceM / (ringKm * 1000 * 2)).coerceIn(0.35, 1.0) * 0.86
+    val frac = (distanceM / (ringKm * 1000 * 2)).coerceIn(0.4, 1.0) * 0.7 // room for the name under a southern dot
     val a = Math.toRadians(bearingDeg)
     return Offset(w / 2 + (r * frac * sin(a)).toFloat(), h / 2 - (r * frac * cos(a)).toFloat())
 }
 
 /**
  * Places [content] centred on a point of the parent box: [above] = 0 centres it there, more sits its
- * bottom that far above the point. Kept inside the box.
+ * bottom that far above the point, less sits its top that far below. Kept inside the box.
  */
 @Composable
 private fun BoxScope.AtPoint(point: (Float, Float) -> Offset, above: Float, content: @Composable () -> Unit) {
@@ -363,7 +367,11 @@ private fun BoxScope.AtPoint(point: (Float, Float) -> Offset, above: Float, cont
         val pl = measurables.first().measure(cons.copy(minWidth = 0, minHeight = 0))
         layout(cons.maxWidth, cons.maxHeight) {
             val p = point(cons.maxWidth.toFloat(), cons.maxHeight.toFloat())
-            val y = if (above > 0f) p.y - above - pl.height else p.y - pl.height / 2f
+            val y = when {
+                above > 0f -> p.y - above - pl.height
+                above < 0f -> p.y - above
+                else -> p.y - pl.height / 2f
+            }
             pl.place(
                 (p.x - pl.width / 2f).coerceIn(0f, (cons.maxWidth - pl.width).toFloat().coerceAtLeast(0f)).roundToInt(),
                 y.coerceIn(0f, (cons.maxHeight - pl.height).toFloat().coerceAtLeast(0f)).roundToInt(),
@@ -373,13 +381,17 @@ private fun BoxScope.AtPoint(point: (Float, Float) -> Offset, above: Float, cont
 }
 
 @Composable
-fun PinBubble(name: String, modifier: Modifier = Modifier, bg: Color = K.c.yellow) {
+fun PinBubble(name: String, modifier: Modifier = Modifier, bg: Color = K.c.yellow, pointUp: Boolean = false) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (pointUp) Canvas(Modifier.size(18.dp, 12.dp)) {
+            val p = Path().apply { moveTo(0f, size.height); lineTo(size.width, size.height); lineTo(size.width / 2, 0f); close() }
+            drawPath(p, Color(0xFF1B2260))
+        }
         Box(Modifier.clip(RoundedCornerShape(16.dp)).background(bg).border(3.dp, K.c.navy, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp).semantics { contentDescription = name }) {
             Text(name, style = K.t.title, color = K.c.navy)
         }
-        Canvas(Modifier.size(18.dp, 12.dp)) {
+        if (!pointUp) Canvas(Modifier.size(18.dp, 12.dp)) {
             val p = Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }
             drawPath(p, Color(0xFF1B2260))
         }
