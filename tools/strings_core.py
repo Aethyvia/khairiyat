@@ -123,6 +123,7 @@ S = {
 "link_code_6": ("Link code (6 numbers)", "جوڑنے کا کوڈ (6 ہندسے)", "Jorne ka code (6 number)"),
 "your_number": ("Your own phone number", "آپ کا اپنا فون نمبر", "Aap ka apna phone number"),
 "add_error": ("Please fill in the name, the full phone number and the 4-number code.", "براہ کرم نام، پورا فون نمبر اور 4 ہندسوں کا کوڈ لکھیں۔", "Meharbani kar ke naam, poora phone number aur 4 number ka code likhein."),
+"add_error_my_number": ("For the live map, also type your own full phone number, so their phone knows it's you.", "لائیو نقشے کے لیے اپنا پورا فون نمبر بھی لکھیں، تاکہ ان کا فون آپ کو پہچان سکے۔", "Live naqshe ke liye apna poora phone number bhi likhein, taake un ka phone aap ko pehchan sake."),
 "link_failed": ("That link code didn't work. Saved for texts; you can link later.", "یہ کوڈ نہیں چلا۔ پیغامات کے لیے محفوظ ہو گیا؛ بعد میں جوڑ سکتے ہیں۔", "Yeh code nahi chala. Messages ke liye save ho gaya; baad mein jor sakte hain."),
 "wheres_x": ("Where's %1$s?", "%1$s کہاں ہیں؟", "%1$s kahan hain?"),
 "ask_where_x": ("Ask where %1$s is", "پوچھیں %1$s کہاں ہیں", "Poochein %1$s kahan hain"),

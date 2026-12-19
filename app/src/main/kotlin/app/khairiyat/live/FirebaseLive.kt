@@ -28,7 +28,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -50,7 +51,10 @@ class LiveUnavailableException(msg: String) : IOException(msg)
  * so the phones delete finished sessions and old link codes themselves (see [cleanUp]).
  */
 class FirebaseLive(private val quota: QuotaGuard) {
-    private val db by lazy { FirebaseFirestore.getInstance() }
+    private val db by lazy {
+        if (app.khairiyat.BuildConfig.DEBUG) FirebaseFirestore.setLoggingEnabled(true)
+        FirebaseFirestore.getInstance()
+    }
     private val auth by lazy { FirebaseAuth.getInstance() }
 
     suspend fun uid(): String {
@@ -61,8 +65,10 @@ class FirebaseLive(private val quota: QuotaGuard) {
     /** Runs one Firebase call, turning "allowance used up" into [QuotaExceededException]. */
     internal suspend fun <T> guard(timeoutMs: Long = 15_000, call: () -> Task<T>): T {
         try {
-            return withTimeoutOrNull(timeoutMs) { call().await() }
-                ?: throw LiveUnavailableException("Firebase did not answer in ${timeoutMs / 1000}s")
+            // Not withTimeoutOrNull: writes succeed with a null result, which must not read as a timeout.
+            return withTimeout(timeoutMs) { call().await() }
+        } catch (e: TimeoutCancellationException) {
+            throw LiveUnavailableException("Firebase did not answer in ${timeoutMs / 1000}s")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -135,8 +141,8 @@ class FirebaseLive(private val quota: QuotaGuard) {
     private suspend fun deleteMyCodes(me: String, which: (DocumentSnapshot) -> Boolean) =
         deleteAll(guard { db.collection("pairCodes").whereEqualTo("memberId", me).get() }.documents.filter(which))
 
-    private suspend fun deleteAll(docs: List<DocumentSnapshot>) =
-        docs.forEach { runCatching { guard(5_000) { it.reference.delete() } } }
+    // Not awaited: Firestore queues deletes and sends them when it can, so clean-up never holds anything up.
+    private fun deleteAll(docs: List<DocumentSnapshot>) = docs.forEach { it.reference.delete() }
 
     /** On Mum's phone: makes a 6-digit code the other phone types in. */
     suspend fun createPairCode(familyId: String?, myName: String, myPhone: String): Pair<String, String> {

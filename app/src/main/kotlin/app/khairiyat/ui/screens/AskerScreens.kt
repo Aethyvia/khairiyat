@@ -192,6 +192,8 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
         error?.let { Note(stringResource(it), KIcons.Warning) }
         BigButton(stringResource(R.string.save), KIcons.Check, {
             if (name.isBlank() || phone.filter(Char::isDigit).length < 7 || code.length != 4) { error = R.string.add_error; return@BigButton }
+            // Mum's phone matches a linked phone to her list by its number: without it, live requests are ignored.
+            if (link.isNotEmpty() && myPhone.filter(Char::isDigit).length < 7) { error = R.string.add_error_my_number; return@BigButton }
             busy = true
             scope.launch {
                 var liveId: String? = null

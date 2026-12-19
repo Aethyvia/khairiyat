@@ -119,6 +119,7 @@
     <string name="link_code_6">Link code (6 numbers)</string>
     <string name="your_number">Your own phone number</string>
     <string name="add_error">Please fill in the name, the full phone number and the 4-number code.</string>
+    <string name="add_error_my_number">For the live map, also type your own full phone number, so their phone knows it\'s you.</string>
     <string name="link_failed">That link code didn\'t work. Saved for texts; you can link later.</string>
     <string name="wheres_x">%1$s कहाँ है?</string>
     <string name="ask_where_x">पूछें %1$s कहाँ है</string>

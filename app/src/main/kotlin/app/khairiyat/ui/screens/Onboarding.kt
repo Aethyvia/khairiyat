@@ -246,7 +246,9 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
         Text(stringResource(R.string.people_sub), style = K.t.body1, color = K.c.navy)
-        KField(s.myName, { v -> scope.launch { g.settings.update { it.copy(myName = v) } } }, stringResource(R.string.your_name))
+        // Typed text lives here; saving is async, and showing the saved value back would jumble fast typing.
+        var myName by remember { mutableStateOf(s.myName) }
+        KField(myName, { v -> myName = v; scope.launch { g.settings.update { it.copy(myName = v) } } }, stringResource(R.string.your_name))
         s.people.forEach { p ->
             ToggleRow(p.name, stringResource(if (p.canAsk) R.string.can_ask else R.string.cant_ask), p.canAsk, {
                 scope.launch { g.settings.update { st -> st.copy(people = st.people.map { if (it.id == p.id) it.copy(canAsk = !it.canAsk) else it }) } }
@@ -278,7 +280,7 @@ fun PairScreen(nav: NavController, inSettings: Boolean = false) {
         // Mum's own number isn't needed: her list matches linked phones by their numbers.
         runCatching { fb.createPairCode(s.familyId, s.myName.ifBlank { "Mum" }, "") }
             .onSuccess { (c, fid) -> code = c; g.settings.update { it.copy(familyId = fid) } }
-            .onFailure { failed = true }
+            .onFailure { failed = true; android.util.Log.w("Khairiyat", "Could not make a link code", it) }
     }
     val title = stringResource(R.string.pair_title)
     KScreen {
