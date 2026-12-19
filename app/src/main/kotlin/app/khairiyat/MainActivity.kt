@@ -110,7 +110,7 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("test") { TestScreen(nav) }
         composable("finish") { FinishSetup(nav) }
         // 2. Your phone
-        composable("home") { AskerHome(nav) }
+        composable("home") { AskerHome(nav, ask) }
         composable("add_person?setup={setup}", listOf(navArgument("setup") { type = NavType.BoolType; defaultValue = false })) {
             AddPersonScreen(nav, it.arguments?.getBoolean("setup") ?: false)
         }

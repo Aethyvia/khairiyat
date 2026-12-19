@@ -16,13 +16,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
 enum class Phase { ASKING, LIVE, HERE, LAST_KNOWN, PAUSED, NO_REPLY, LIVE_ENDED }
 
-/** Everything the asking screens show. One per ask. */
+/** Everything the asking screens show. One per person being asked or followed. */
 data class AskUi(
     val person: Person,
     val follow: Boolean = false,
@@ -39,44 +40,48 @@ data class AskUi(
 
 class AskViewModel(app: Application) : AndroidViewModel(app) {
     private val g = app.graph
-    private val _ui = MutableStateFlow<AskUi?>(null)
-    val ui: StateFlow<AskUi?> = _ui.asStateFlow()
-    private var job: Job? = null
-    private var namedAt: LatLng? = null
+    /** One ask or follow per person, so following Mum keeps going while you ask Abbu. */
+    private val _all = MutableStateFlow<Map<String, AskUi>>(emptyMap())
+    val all: StateFlow<Map<String, AskUi>> = _all.asStateFlow()
+    private val jobs = mutableMapOf<String, Job>()
+    private val namedAt = mutableMapOf<String, LatLng>()
+
+    private fun edit(id: String, f: (AskUi) -> AskUi) = _all.update { m -> m[id]?.let { m + (id to f(it)) } ?: m }
 
     /** [follow]: keep getting their position for 30 minutes after the reply. */
     fun ask(person: Person, follow: Boolean) {
-        job?.cancel()
-        namedAt = null
-        _ui.value = AskUi(person, follow)
-        job = viewModelScope.launch {
+        val id = person.id
+        jobs[id]?.cancel()
+        namedAt.remove(id)
+        _all.update { it + (id to AskUi(person, follow)) }
+        jobs[id] = viewModelScope.launch {
             // Your own position, for distance and direction. Kept fresh while following (driving to them).
             launch {
                 while (true) {
                     val me = g.location.current(Duration.ofSeconds(20)) ?: g.location.lastKnown()
-                    me?.let { f -> _ui.value = _ui.value?.copy(me = f.at) }
-                    if (_ui.value?.follow != true) break
+                    me?.let { f -> edit(id) { it.copy(me = f.at) } }
+                    if (_all.value[id]?.follow != true) break
                     delay(30_000)
                 }
             }
-            g.asker.ask(g.person(person.id) ?: person, follow).collect { e -> _ui.value = _ui.value?.let { reduce(it, e) } }
+            g.asker.ask(g.person(id) ?: person, follow).collect { e -> edit(id) { reduce(it, e) } }
         }
     }
 
     /** "Stop following": ends early; their phone is told to stop sending. */
-    fun stop() {
-        job?.cancel()
-        _ui.value = _ui.value?.copy(phase = Phase.LIVE_ENDED)
+    fun stop(personId: String) {
+        jobs.remove(personId)?.cancel()
+        edit(personId) { it.copy(phase = Phase.LIVE_ENDED) }
     }
 
     /** Silent updates carry no street name: this phone looks it up, free, when they have moved. */
-    private fun nameIfMoved(at: LatLng) {
-        val last = namedAt
+    private fun nameIfMoved(id: String, at: LatLng) {
+        val last = namedAt[id]
         if (last != null && Geo.distanceM(last, at) < 100) return
-        namedAt = at
+        namedAt[id] = at
         viewModelScope.launch {
             val name = g.naming.name(at, g.settings.current().places)
-            _ui.value = _ui.value?.let { if (it.fix?.at == at) it.copy(placeName = name) else it }
+            edit(id) { if (it.fix?.at == at) it.copy(placeName = name) else it }
         }
     }
 
@@ -84,7 +89,7 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         is AskEvent.Asking -> s.copy(startedAt = e.at)
         is AskEvent.Live -> {
             g.inbox.record(LastHeard(s.person.id, SmsProtocol.Kind.HERE, null, e.fix.at, e.fix.accuracyM, e.fix.batteryPct, e.fix.time, viaLive = true))
-            if (s.phase == Phase.LIVE) nameIfMoved(e.fix.at) else namedAt = e.fix.at
+            if (s.phase == Phase.LIVE) nameIfMoved(s.person.id, e.fix.at) else namedAt[s.person.id] = e.fix.at
             s.copy(phase = Phase.LIVE, fix = e.fix, liveEndsAt = e.endsAt)
         }
         is AskEvent.TextReply -> {

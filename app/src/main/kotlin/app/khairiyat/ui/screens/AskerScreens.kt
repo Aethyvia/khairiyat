@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,13 +78,16 @@ fun precisionText(acc: Float?): Pair<String, String> = when (acc?.let(Geo::preci
 
 /** 2.1 Your home: Where's Mum? */
 @Composable
-fun AskerHome(nav: NavController) {
+fun AskerHome(nav: NavController, vm: AskViewModel) {
     val g = LocalContext.current.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val heard by g.inbox.last.collectAsStateWithLifecycle()
     var me by remember { mutableStateOf<LatLng?>(null) }
     LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
-    val first = s.finds.firstOrNull()
+    val asks by vm.all.collectAsStateWithLifecycle()
+    // Which person the screen is about; the name buttons at the top switch it.
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val first = s.finds.firstOrNull { it.id == picked } ?: s.finds.firstOrNull()
     if (first == null) {
         KScreen {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -101,6 +105,16 @@ fun AskerHome(nav: NavController) {
             Logo(); Box(Modifier.weight(1f))
             Pill(stringResource(R.string.settings), KIcons.Sliders, { nav.navigate("settings") }, bg = K.c.paleYellow)
         }
+        // Scrolls sideways, so a big family never pushes the buttons off screen.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            s.finds.forEach { p ->
+                val on = p.id == first.id
+                // A follow running for them shows on their button, so it's easy to go back to.
+                Pill(p.name, if (asks[p.id]?.phase == Phase.LIVE) KIcons.Directions else null, { picked = p.id },
+                    bg = if (on) K.c.navy else K.c.white, fg = if (on) K.c.white else K.c.navy)
+            }
+            Pill(stringResource(R.string.add), KIcons.Plus, { nav.navigate("add_person") }, bg = K.c.paleYellow)
+        }
         Text(stringResource(R.string.wheres_x, first.name), style = K.t.hero, color = K.c.navy)
         Card(padding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
             val at = h?.at
@@ -108,28 +122,18 @@ fun AskerHome(nav: NavController) {
                 if (me != null && at != null) Geo.distanceM(me!!, at) else null, Modifier.height(300.dp))
             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Fact(KIcons.Pin, h?.placeName ?: if (at != null) stringResource(R.string.place_on_map) else stringResource(R.string.not_asked_yet),
-                    h?.let { DateUtils.getRelativeTimeSpanString(it.time.toEpochMilli()).toString() } ?: "", Modifier.weight(1f))
+                    h?.let { if (Duration.between(it.time, Instant.now()).seconds < 60) stringResource(R.string.updated_now)
+                        else DateUtils.getRelativeTimeSpanString(it.time.toEpochMilli()).toString() } ?: "", Modifier.weight(1f))
                 h?.batteryPct?.let { Fact(KIcons.Battery, "$it%", "") }
             }
         }
         BigButton(stringResource(R.string.ask_where_x, first.name), KIcons.Send, { nav.navigate("ask/${first.id}") }, holdable = false)
         // Driving to pick them up: their position every minute for 30 minutes.
-        BigButton(stringResource(R.string.follow_x, first.name), KIcons.Directions, { nav.navigate("follow/${first.id}") },
-            bg = K.c.white, fg = K.c.navy, holdable = false)
-        // Scrolls sideways, so a big family never pushes the buttons off screen.
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            s.finds.drop(1).forEach { p ->
-                Column(Modifier.clickable { nav.navigate("ask/${p.id}") }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(p.name); Text(stringResource(R.string.ask_x, p.name), style = K.t.small, color = K.c.navy)
-                }
-            }
-            Column(Modifier.clickable { nav.navigate("add_person") }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(K.c.paleYellow), contentAlignment = Alignment.Center) {
-                    Icon(KIcons.Plus, null, tint = K.c.navy)
-                }
-                Text(stringResource(R.string.add), style = K.t.small, color = K.c.navy)
-            }
-        }
+        val live = asks[first.id]?.takeIf { it.phase == Phase.LIVE }
+        val left = live?.liveEndsAt?.let { Duration.between(Instant.now(), it).toMinutes().coerceAtLeast(1) }
+        BigButton(if (left != null) stringResource(R.string.live_left, left.toInt()) else stringResource(R.string.follow_x, first.name),
+            KIcons.Directions, { nav.navigate("follow/${first.id}") },
+            bg = if (live != null) K.c.navy else K.c.white, fg = if (live != null) K.c.white else K.c.navy, holdable = false)
         if (s.role.shares) Pill(stringResource(R.string.my_sharing), KIcons.Heart, { nav.navigate("mum_home") }, bg = K.c.white)
     }
 }
@@ -193,11 +197,14 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
 fun AskFlow(nav: NavController, personId: String, vm: AskViewModel, follow: Boolean) {
     val g = LocalContext.current.graph
     val person = g.person(personId) ?: run { nav.popBackStack(); return }
-    val ui by vm.ui.collectAsStateWithLifecycle()
+    val all by vm.all.collectAsStateWithLifecycle()
+    val ui = all[personId]
     // Every way here is an Ask button: carry on with one still running, otherwise ask afresh (never show an old answer).
+    // While following, Ask just opens the live screen: it already has their latest place.
     LaunchedEffect(personId, follow) {
-        val u = ui
-        if (u?.person?.id != personId || u.follow != follow || u.phase !in listOf(Phase.ASKING, Phase.LIVE)) vm.ask(person, follow)
+        val u = vm.all.value[personId]
+        val running = u != null && (u.phase == Phase.LIVE || (u.phase == Phase.ASKING && u.follow == follow))
+        if (!running) vm.ask(person, follow)
     }
     val u = ui ?: return
     when (u.phase) {
@@ -265,7 +272,7 @@ private fun LiveScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVie
                 BigButton(stringResource(R.string.call), KIcons.Call, { MumActions.call(ctx, u.person.phone) }, Modifier.weight(0.7f),
                     bg = K.c.yellow, fg = K.c.navy, height = 64.dp)
             }
-            BigButton(stringResource(R.string.stop_watching), KIcons.Close, { vm.stop(); nav.popBackStack() }, bg = K.c.lilac, fg = K.c.navy, height = 56.dp)
+            BigButton(stringResource(R.string.stop_watching), KIcons.Close, { vm.stop(u.person.id); nav.popBackStack() }, bg = K.c.lilac, fg = K.c.navy, height = 56.dp)
         }
     }
 }
