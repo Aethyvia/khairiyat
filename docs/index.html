@@ -112,6 +112,14 @@ section{padding:104px 0}
 .grid4 p{color:var(--mist);margin:0}
 .private .more{margin-top:32px;font-weight:600}
 
+/* Coming next */
+.next{background:var(--lilac)}
+.next-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:48px}
+.next-grid div{background:var(--white);border-radius:28px;padding:32px;border-top:8px solid var(--saffron)}
+.next-grid p{color:var(--muted);margin:0}
+.fund{margin-top:32px;display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
+.fund p{margin:0;color:var(--muted);max-width:56ch}
+
 /* FAQ */
 .faq{display:grid;grid-template-columns:.8fr 1.2fr;gap:64px}
 details{border-bottom:2px solid var(--lilac);padding:22px 0}
@@ -136,7 +144,7 @@ footer{background:var(--night);color:var(--mist);padding:64px 0 40px}
 .legal{border-top:1px solid rgba(255,255,255,.12);margin-top:48px;padding-top:24px;font-size:.95rem}
 
 @media (max-width:900px){
-  .hero-grid,.steps,.faq,.foot,.grid4{grid-template-columns:1fr}
+  .hero-grid,.steps,.faq,.foot,.grid4,.next-grid{grid-template-columns:1fr}
   .hero-grid{padding-top:48px;min-height:0}
   .stage{height:560px}
   .phone{right:auto;left:50%;margin-left:-110px;width:240px}
@@ -242,12 +250,12 @@ footer{background:var(--night);color:var(--mist);padding:64px 0 40px}
         <img src="img/07-pause.png" alt="Pause sharing screen with For 1 hour, Until tonight and Until tomorrow morning." loading="lazy">
       </div>
       <div class="card c-ease">
-        <div><h3>Easy for every age</h3><p>Large text, high contrast, bold text, and a Listen button that reads each screen out loud.</p></div>
+        <div><h3>Easy for every age</h3><p>Large text, high contrast, and a Listen button that reads each screen out loud. Important buttons are hold-to-press, so nothing is sent from a pocket.</p></div>
         <img src="img/08-accessibility.png" alt="Make Khairiyat easier screen with text size, high contrast and Listen button settings." loading="lazy">
       </div>
       <div class="card c-note"><h3>Always told</h3><p>A notification shows every time someone asks or follows.</p></div>
       <div class="card c-check"><h3>Looks after itself</h3><p>A daily self-check tells a family helper if something on Mum's phone needs fixing.</p></div>
-      <div class="card c-hold"><h3>No pocket presses</h3><p>Important buttons are hold-to-press, so nothing is sent by mistake.</p></div>
+      <div class="card c-hold"><h3>Tells family on arrival</h3><p>Save places like home or school, and family gets "I've reached" on its own when they get there.</p></div>
     </div>
   </div>
   <div class="shots" tabindex="0" aria-label="More screenshots">
@@ -275,6 +283,22 @@ footer{background:var(--night);color:var(--mist);padding:64px 0 40px}
   </div>
 </section>
 
+<section class="next" id="next">
+  <div class="wrap">
+    <h2>Coming next</h2>
+    <p class="sub narrow">Khairiyat stays free and works without the internet. These are planned for the next update, for families who are online too.</p>
+    <div class="next-grid">
+      <div><h3>A live map in the app</h3><p>Watch them on the way, right inside Khairiyat.</p></div>
+      <div><h3>Following over the internet</h3><p>When both phones are online, follow with no text charges. Texts stay as the backup.</p></div>
+      <div><h3>Faster updates in an emergency</h3><p>After "Come and get me", their position comes more often than once a minute.</p></div>
+    </div>
+    <div class="fund">
+      <h3>Help build it from the app</h3>
+      <p>Open Settings, then Support Khairiyat, to give a gift through Google Play. The app stays the same for everyone, whether you give or not.</p>
+    </div>
+  </div>
+</section>
+
 <section id="faq">
   <div class="wrap faq">
     <div>
@@ -283,7 +307,7 @@ footer{background:var(--night);color:var(--mist);padding:64px 0 40px}
     </div>
     <div>
       <details><summary>Does it need the internet?</summary><p>No. Asking and answering are ordinary text messages, so both phones only need a mobile signal. Opening a place in Google Maps uses the internet if you have it.</p></details>
-      <details><summary>What does it cost?</summary><p>The app is free, with no ads. It sends texts from your own number, so you need a message package, and your mobile network's normal SMS charges apply.</p></details>
+      <details><summary>What does it cost?</summary><p>The app is free, with no ads. It sends texts from your own number, so you need a message package, and your mobile network's normal SMS charges apply. You can give an optional gift in the app to help build the next update.</p></details>
       <details><summary>Can someone track me without me knowing?</summary><p>No. Only people you added can ask, you get a notification every time they do, and you can pause sharing at any time.</p></details>
       <details><summary>Does Mum have to do anything when I ask?</summary><p>No. Her phone answers on its own, even when it's locked in her bag.</p></details>
       <details><summary>Does it work on iPhone?</summary><p>No, Khairiyat is for Android phones. iPhones don't let apps read or answer texts.</p></details>
@@ -305,7 +329,7 @@ footer{background:var(--night);color:var(--mist);padding:64px 0 40px}
   <div class="wrap">
     <div class="foot">
       <div><b>Khairiyat</b><p>Find your family with one text.</p></div>
-      <div><h4>App</h4><ul><li><a href="#how">How it works</a></li><li><a href="#features">What it does</a></li><li><a href="#faq">Questions</a></li></ul></div>
+      <div><h4>App</h4><ul><li><a href="#how">How it works</a></li><li><a href="#features">What it does</a></li><li><a href="#next">Coming next</a></li><li><a href="#faq">Questions</a></li></ul></div>
       <div><h4>Help and legal</h4><ul><li><a href="privacy.html">Privacy policy</a></li><li><a href="delete.html">Delete your data</a></li><li><a href="mailto:help@aethyvia.com">help@aethyvia.com</a></li></ul></div>
     </div>
     <p class="legal">Khairiyat is made by Aethyvia.</p>

@@ -122,8 +122,12 @@
     <string name="as_normal_text">ان کے نمبر سے عام پیغام کی طرح</string>
     <string name="waiting_note">توهان هي اسڪرين ڇڏي سگهو ٿا. جواب اچڻ تي ٻڌايو ويندو.</string>
     <string name="support_title">خیریت کی مدد کریں</string>
-    <string name="support_sub">اسے مفت رکھنے میں مدد کریں</string>
-    <string name="support_explain">خیریت ایک مفت کمیونٹی پروجیکٹ ہے۔ آپ کا تحفہ ایپ کو بہتر بنانے اور نئی سہولتیں لانے میں مدد کرتا ہے۔ آپ دیں یا نہ دیں، ایپ سب کے لیے ایک جیسی رہتی ہے۔</string>
+    <string name="support_sub">اگلی اپ ڈیٹ بنانے میں مدد کریں</string>
+    <string name="support_explain">خیریت مفت ہے، اس میں اشتہار نہیں، اور یہ انٹرنیٹ کے بغیر میسج سے چلتی ہے۔ آپ کا تحفہ اگلی اپ ڈیٹ کا خرچ اٹھانے میں مدد کرتا ہے۔ آپ دیں یا نہ دیں، ایپ سب کے لیے ایک جیسی رہتی ہے۔</string>
+    <string name="next_title">اگلی اپ ڈیٹ میں ارادہ ہے</string>
+    <string name="next_map">ایپ میں لائیو نقشہ، راستے میں انہیں دیکھنے کے لیے</string>
+    <string name="next_online">جب دونوں فون آن لائن ہوں تو انٹرنیٹ سے فالو کریں، میسج کے خرچ کے بغیر</string>
+    <string name="next_help">\"مجھے لینے آؤ\" کے بعد زیادہ جلدی اپ ڈیٹ</string>
     <string name="support_unavailable">تحفہ تب دیا جا سکتا ہے جب خیریت گوگل پلے سے انسٹال ہو۔</string>
     <string name="support_thanks">شکریہ! آپ کی مدد خیریت استعمال کرنے والے ہر گھرانے کے کام آتی ہے۔</string>
     <string name="live_left">لائيو، %1$d منٽ باقي</string>

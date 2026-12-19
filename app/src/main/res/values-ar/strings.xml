@@ -122,8 +122,12 @@
     <string name="as_normal_text">As a normal text from their number</string>
     <string name="waiting_note">يمكنك مغادرة هذه الشاشة. ستُبلغ عند وصول الرد.</string>
     <string name="support_title">Support Khairiyat</string>
-    <string name="support_sub">Help keep it free</string>
-    <string name="support_explain">Khairiyat is a free community project. A gift helps make the app better and add more features. The app stays the same for everyone, whether you give or not.</string>
+    <string name="support_sub">Help build the next update</string>
+    <string name="support_explain">Khairiyat is free, with no ads, and works by text with no internet. Gifts help pay for the next update. The app stays the same for everyone, whether you give or not.</string>
+    <string name="next_title">Planned for the next update</string>
+    <string name="next_map">A live map in the app, to watch them on the way</string>
+    <string name="next_online">Following over the internet when both phones are online, with no text charges</string>
+    <string name="next_help">Faster updates after \"Come and get me\"</string>
     <string name="support_unavailable">Gifts work when Khairiyat is installed from Google Play.</string>
     <string name="support_thanks">Thank you! Your support helps every family using Khairiyat.</string>
     <string name="live_left">مباشر، بقي %1$d دقيقة</string>

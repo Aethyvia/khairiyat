@@ -242,6 +242,12 @@ fun SupportScreen(nav: NavController) {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
         Text(stringResource(R.string.support_explain), style = K.t.body1, color = K.c.navy)
+        Card {
+            Text(stringResource(R.string.next_title), style = K.t.h2, color = K.c.navy)
+            listOf(R.string.next_map, R.string.next_online, R.string.next_help).forEach {
+                Text("• " + stringResource(it), style = K.t.body1, color = K.c.navy)
+            }
+        }
         if (thanks) Note(stringResource(R.string.support_thanks), KIcons.Heart)
         when (val st = state) {
             app.khairiyat.billing.Support.State.Loading -> {}

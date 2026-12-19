@@ -122,8 +122,12 @@
     <string name="as_normal_text">Un ke number se aam message ki tarah</string>
     <string name="waiting_note">Aap yeh screen chhor sakte hain. Jawab aane par bataya jayega.</string>
     <string name="support_title">Khairiyat ki madad karein</string>
-    <string name="support_sub">Ise muft rakhne mein madad karein</string>
-    <string name="support_explain">Khairiyat ek muft community project hai. Aap ka tohfa app ko behtar banane aur nayi sahuliyat laane mein madad karta hai. Aap dein ya na dein, app sab ke liye ek jaisi rehti hai.</string>
+    <string name="support_sub">Agli update banane mein madad karein</string>
+    <string name="support_explain">Khairiyat muft hai, is mein ishtehar nahin, aur yeh internet ke baghair message se chalti hai. Aap ka tohfa agli update ka kharch uthane mein madad karta hai. Aap dein ya na dein, app sab ke liye ek jaisi rehti hai.</string>
+    <string name="next_title">Agli update mein irada hai</string>
+    <string name="next_map">App mein live naqsha, raaste mein unhein dekhne ke liye</string>
+    <string name="next_online">Jab dono phone online hon to internet se follow karein, message ke kharch ke baghair</string>
+    <string name="next_help">\"Mujhe lene aao\" ke baad zyada jaldi update</string>
     <string name="support_unavailable">Tohfa tab diya ja sakta hai jab Khairiyat Google Play se install ho.</string>
     <string name="support_thanks">Shukriya! Aap ki madad Khairiyat istemal karne wale har gharane ke kaam aati hai.</string>
     <string name="live_left">Live, %1$d minute baqi</string>
