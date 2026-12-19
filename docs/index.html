@@ -1,6 +1,239 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Khairiyat</title>
-<style>body{font:17px/1.6 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 20px;color:#1B2260;background:#ECEDF7}a{color:#1B2260}</style></head>
-<body><h1>Khairiyat</h1><p>Family safety by text. Ask where your family is with one text; their phone texts back.</p>
-<p><a href="privacy.html">Privacy policy</a> · <a href="delete.html">Delete your data</a></p></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khairiyat: find your family with one text</title>
+<meta name="description" content="Ask where someone is and their phone texts back their place, the time and their battery. Works with no internet. They choose who can ask.">
+<link rel="icon" href="img/icon.png">
+<style>
+@font-face{font-family:Baloo;src:url(fonts/baloo_extrabold.ttf) format("truetype");font-weight:800;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree_regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree_semibold.ttf) format("truetype");font-weight:600;font-display:swap}
+:root{--saffron:#FFC629;--navy:#1B2260;--crimson:#C9205A;--lilac:#ECEDF7;--sky:#D6DFFC;--muted:#474D7A;--white:#fff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:400 1.125rem/1.6 Figtree,system-ui,sans-serif;color:var(--navy);background:var(--white)}
+h1,h2,h3{font-family:Baloo,Figtree,system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(2.75rem,7vw,5rem);letter-spacing:-.01em}
+h2{font-size:clamp(2rem,4.5vw,3rem);margin-bottom:.5em}
+h3{font-size:1.5rem;margin-bottom:.25em}
+p{margin:0 0 1em}
+a{color:inherit}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--navy);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.narrow{max-width:62ch}
+
+/* Header */
+.top{display:flex;align-items:center;gap:12px;padding:22px 0}
+.top img{width:44px;height:44px;border-radius:12px}
+.top b{font-family:Baloo,sans-serif;font-size:1.6rem}
+.top nav{margin-left:auto;display:flex;gap:22px;font-weight:600}
+.top nav a{text-decoration:none}
+.top nav a:hover{text-decoration:underline}
+
+/* Hero: the texts themselves are the picture */
+.hero{background:var(--saffron);padding-bottom:88px}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center;padding-top:40px}
+.lede{font-size:1.35rem;max-width:30ch;margin:24px 0 32px}
+.soon{display:inline-block;background:var(--navy);color:var(--white);font-weight:600;padding:14px 24px;border-radius:999px}
+.soon-note{display:block;margin-top:12px;font-size:1rem;color:var(--muted)}
+.thread{background:var(--white);border-radius:36px;padding:28px 22px;box-shadow:0 24px 0 -12px rgba(27,34,96,.18)}
+.who{display:flex;align-items:center;gap:12px;padding:0 6px 18px;border-bottom:2px solid var(--lilac);margin-bottom:20px}
+.who span{width:42px;height:42px;border-radius:50%;background:var(--crimson);color:var(--white);display:grid;place-items:center;font-weight:600}
+.who b{font-size:1.1rem}
+.who small{display:block;color:var(--muted);font-size:.9rem;line-height:1.2}
+.msg{max-width:86%;padding:12px 16px;border-radius:22px;margin-bottom:10px;font-size:1.05rem;line-height:1.4}
+.out{margin-left:auto;background:var(--navy);color:var(--white);border-bottom-right-radius:6px}
+.in{background:var(--lilac);border-bottom-left-radius:6px}
+.in a{color:var(--navy);font-weight:600}
+.time{font-size:.8rem;color:var(--muted);margin:2px 6px 14px}
+.time.r{text-align:right}
+@media (prefers-reduced-motion:no-preference){
+  .thread .msg,.thread .time{opacity:0;animation:pop .45s ease-out forwards}
+  .thread .m1{animation-delay:.3s}.thread .t1{animation-delay:.4s}
+  .thread .m2{animation-delay:1.4s}.thread .t2{animation-delay:1.5s}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+
+/* Sections */
+section{padding:96px 0}
+.why{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:40px}
+.why p{color:var(--muted)}
+
+.how{background:var(--sky)}
+.steps{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.steps li{counter-increment:s;display:flex;flex-direction:column}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--navy);color:var(--white);font:800 1.5rem Baloo,sans-serif;margin-bottom:16px}
+.steps img{width:100%;max-width:300px;display:block;margin-top:auto;border-radius:28px;border:6px solid var(--navy)}
+.steps p{color:var(--muted);margin-bottom:20px}
+
+.shots{display:flex;gap:24px;overflow-x:auto;padding:8px 24px 24px;scroll-snap-type:x mandatory;max-width:1120px;margin:40px auto 0}
+.shots figure{margin:0;flex:0 0 240px;scroll-snap-align:start}
+.shots img{width:100%;border-radius:24px;border:5px solid var(--navy);display:block}
+.shots figcaption{font-weight:600;margin-top:10px}
+
+.features{display:grid;grid-template-columns:repeat(2,1fr);gap:48px 64px;margin-top:40px}
+.features ul{margin:0;padding-left:1.2em;color:var(--muted)}
+.features li{margin-bottom:.4em}
+.help h3{color:var(--crimson)}
+
+.private{background:var(--navy);color:var(--white)}
+.private .narrow p{font-size:1.25rem}
+.nos{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 0;padding:0;list-style:none}
+.nos li{border:2px solid var(--saffron);color:var(--saffron);border-radius:999px;padding:8px 18px;font-weight:600}
+
+.langs p{font-size:1.25rem}
+.need{background:var(--lilac);border-radius:28px;padding:32px;margin-top:40px}
+.need p:last-child{margin:0}
+
+footer{background:var(--saffron);padding:48px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center}
+footer nav{display:flex;gap:24px;font-weight:600}
+footer small{margin-left:auto;color:var(--muted);font-size:1rem}
+
+@media (max-width:860px){
+  .hero-grid,.why,.steps,.features{grid-template-columns:1fr}
+  .hero-grid{gap:40px}
+  .top nav{display:none}
+  section{padding:72px 0}
+  footer small{margin-left:0}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <img src="img/icon.png" alt="">
+      <b>Khairiyat</b>
+      <nav aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#features">What it does</a>
+        <a href="#privacy">Privacy</a>
+      </nav>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <h1>Know they're okay, with one text.</h1>
+        <p class="lede">Ask where someone in your family is, and their phone texts back their place, the time and their battery. No internet needed on either phone.</p>
+        <span class="soon">Coming soon to Google Play</span>
+        <span class="soon-note">Free for Android. No ads, no account.</span>
+      </div>
+      <div class="thread" role="img" aria-label="Example: you text Location 4821, and Mum's phone answers with her place, the time, her battery and a map link.">
+        <div class="who"><span>M</span><div><b>Mum</b><small>Text messages</small></div></div>
+        <div class="msg out m1">Location 4821</div>
+        <div class="time r t1">6:42 pm</div>
+        <div class="msg in m2">Khairiyat: At Gulberg 2. 6:43 pm. Battery 64%. <a href="#how" tabindex="-1">maps.google.com/?q=31.52040,74.35170</a></div>
+        <div class="time t2">6:43 pm, sent by Mum's phone on its own</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section>
+  <div class="wrap">
+    <h2>Why Khairiyat</h2>
+    <p class="narrow">Most family locator apps need both phones online, an account, and a parent who knows how to use them. Khairiyat uses the one thing every phone already does well: text messages.</p>
+    <div class="why">
+      <div><h3>Works on any signal</h3><p>Ordinary texts get through on one bar, with mobile data off, on cheap phones and old phones.</p></div>
+      <div><h3>Easy for every age</h3><p>Big buttons, large text, and a Listen button that reads each screen out loud. Mum doesn't need to touch anything to answer.</p></div>
+      <div><h3>The person found is in charge</h3><p>They choose exactly who can ask. Anyone else gets no answer, and they can pause sharing at any time.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><h3>Set it up together, once</h3><p>Install it on both phones. On Mum's phone, add the people who may ask. You get a 4-number family code.</p><img src="img/02-mum-home.png" alt="Mum's home screen: Your family can find you, with I've reached and Come and get me buttons." loading="lazy"></li>
+      <li><h3>Ask with one tap</h3><p>Press "Ask where Mum is". Your phone sends one text with the family code. Her phone checks where it is.</p><img src="img/03-asker-home.png" alt="Where's Mum? screen with a compass and the Ask where Mum is button." loading="lazy"></li>
+      <li><h3>Get the answer back</h3><p>Her phone texts back her place, time and battery. You see the distance and direction, and open it in Google Maps with one tap.</p><img src="img/05-reply.png" alt="The answer: Gulberg 2, 1.4 km north-east, with Open in Google Maps and Directions." loading="lazy"></li>
+    </ol>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <div class="features">
+      <div>
+        <h3>Follow for 30 minutes</h3>
+        <ul>
+          <li>Driving to pick someone up? Their position updates about once a minute while they move.</li>
+          <li>Updates arrive quietly, without filling your Messages app.</li>
+          <li>Directions in Google Maps with one tap.</li>
+        </ul>
+      </div>
+      <div class="help">
+        <h3>Help in one press</h3>
+        <ul>
+          <li>"Come and get me" texts everyone they chose with their location, then calls the first person.</li>
+          <li>"I've reached" tells family they arrived safely.</li>
+          <li>Sends their place on its own when the battery is about to run out.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Always told, always in control</h3>
+        <ul>
+          <li>A notification shows every time someone asks or follows.</li>
+          <li>Pause sharing for an hour, until tonight or until morning. Help still works while paused.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Looks after itself</h3>
+        <ul>
+          <li>A daily self-check tells a family helper if something on Mum's phone needs fixing.</li>
+          <li>Hold-to-press buttons, so nothing is sent from a pocket by mistake.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="shots" tabindex="0" aria-label="Screenshots">
+    <figure><img src="img/01-welcome.png" alt="Welcome screen" loading="lazy"><figcaption>Welcome</figcaption></figure>
+    <figure><img src="img/06-following.png" alt="Following for 30 minutes" loading="lazy"><figcaption>Following</figcaption></figure>
+    <figure><img src="img/07-pause.png" alt="Pause sharing" loading="lazy"><figcaption>Pause sharing</figcaption></figure>
+    <figure><img src="img/08-accessibility.png" alt="Accessibility settings" loading="lazy"><figcaption>Make it easier</figcaption></figure>
+  </div>
+</section>
+
+<section class="private" id="privacy">
+  <div class="wrap">
+    <h2>Private by design</h2>
+    <div class="narrow">
+      <p>Khairiyat has no server. Answers go straight from their phone to yours as text messages, and your list of people and places stays on your phone.</p>
+      <p><a href="privacy.html">Read the privacy policy</a></p>
+    </div>
+    <ul class="nos">
+      <li>No ads</li><li>No analytics</li><li>No accounts</li><li>Nothing sent to us</li>
+    </ul>
+  </div>
+</section>
+
+<section class="langs">
+  <div class="wrap">
+    <h2>In your family's languages</h2>
+    <p class="narrow">Roman Urdu, English, Urdu, Punjabi, Sindhi, Pashto, Hindi, Bengali and Arabic. Each person reads texts in their own language.</p>
+    <div class="need narrow">
+      <h3>What you need</h3>
+      <p>An Android phone for each person and a message package. Khairiyat sends ordinary texts from your number, so your mobile network's normal SMS charges apply.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="Legal">
+      <a href="privacy.html">Privacy policy</a>
+      <a href="delete.html">Delete your data</a>
+      <a href="mailto:help@aethyvia.com">help@aethyvia.com</a>
+    </nav>
+    <small>Khairiyat is made by Aethyvia.</small>
+  </div>
+</footer>
+</body>
+</html>

@@ -58,7 +58,11 @@ android {
         compose = true
         buildConfig = true
     }
-    androidResources { generateLocaleConfig = true }
+    androidResources {
+        generateLocaleConfig = true
+        // Only the policy pages go into the app; the website's pictures and fonts stay out.
+        ignoreAssetsPatterns += listOf("<dir>img", "<dir>fonts", "index.html")
+    }
     // The privacy policy shown in the app is the same file as the website's (docs/, served by GitHub Pages).
     sourceSets["main"].assets.srcDir(rootProject.file("docs"))
 }
