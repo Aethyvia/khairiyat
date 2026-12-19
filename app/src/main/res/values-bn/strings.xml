@@ -118,7 +118,7 @@
     <string name="link_live_sub">Type the 6-number code shown on their phone. Skip it to use texts only.</string>
     <string name="link_code_6">Link code (6 numbers)</string>
     <string name="your_number">Your own phone number</string>
-    <string name="add_error">Please fill in the name, number and the 4-number code.</string>
+    <string name="add_error">Please fill in the name, the full phone number and the 4-number code.</string>
     <string name="link_failed">That link code didn\'t work. Saved for texts; you can link later.</string>
     <string name="wheres_x">%1$s কোথায়?</string>
     <string name="ask_where_x">জিজ্ঞেস করুন %1$s কোথায়</string>

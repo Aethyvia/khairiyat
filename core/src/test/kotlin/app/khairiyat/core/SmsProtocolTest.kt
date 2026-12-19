@@ -62,6 +62,11 @@ class SmsProtocolTest {
             assertEquals(Kind.PAUSED, p.kind); assertEquals("10:03 pm", p.backAt)
             val h = SmsProtocol.parse(SmsProtocol.help(lang, "Mum", "Clinic", "9:14 pm", 22, nani, 15f))!!
             assertEquals(Kind.HELP, h.kind); assertEquals("Mum", h.who); assertEquals(22, h.batteryPct)
+            // No name set: no blank "name:" in the text, and the time isn't read as a name.
+            val nameless = SmsProtocol.help(lang, "", null, "9:14 pm", 22, nani, 15f)
+            assertEquals(lang.name, 1, Regex(Regex.escape(app.khairiyat.core.sms.Phrasebook.of(lang).prefix)).findAll(nameless).count())
+            val hn = SmsProtocol.parse(nameless)!!
+            assertEquals(Kind.HELP, hn.kind); assertEquals(null, hn.who); assertEquals(22, hn.batteryPct)
             val c = SmsProtocol.parse(SmsProtocol.coming(lang, "Noor"))!!
             assertEquals(Kind.COMING, c.kind); assertEquals("Noor", c.who)
             assertEquals(Kind.MISTAKE, SmsProtocol.parse(SmsProtocol.mistake(lang))!!.kind)

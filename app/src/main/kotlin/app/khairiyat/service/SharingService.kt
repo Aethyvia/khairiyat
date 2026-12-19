@@ -259,7 +259,7 @@ object MumActions {
             val name = fix?.let { g.naming.name(it.at, s.places, allowRemote = false) }
             s.helpers.forEach {
                 val body = SmsProtocol.help(
-                    s.languageFor(it), s.myName.ifBlank { "Khairiyat" }, name, SmsProtocol.clock(fix?.time ?: t, g.zone),
+                    s.languageFor(it), s.myName, name, SmsProtocol.clock(fix?.time ?: t, g.zone),
                     fix?.batteryPct, fix?.at, fix?.accuracyM,
                 )
                 g.smsSender.send(it.phone, body, tag = "help:${it.id}")

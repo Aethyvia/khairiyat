@@ -118,7 +118,7 @@
     <string name="link_live_sub">Un ke phone par dikhaya gaya 6 number ka code likhein. Sirf messages ke liye chhor dein.</string>
     <string name="link_code_6">Jorne ka code (6 number)</string>
     <string name="your_number">Aap ka apna phone number</string>
-    <string name="add_error">Meharbani kar ke naam, number aur 4 number ka code likhein.</string>
+    <string name="add_error">Meharbani kar ke naam, poora phone number aur 4 number ka code likhein.</string>
     <string name="link_failed">Yeh code nahi chala. Messages ke liye save ho gaya; baad mein jor sakte hain.</string>
     <string name="wheres_x">%1$s kahan hain?</string>
     <string name="ask_where_x">Poochein %1$s kahan hain</string>

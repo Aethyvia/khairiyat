@@ -118,7 +118,7 @@
     <string name="link_live_sub">ان کے فون پر دکھایا گیا 6 ہندسوں کا کوڈ لکھیں۔ صرف پیغامات کے لیے چھوڑ دیں۔</string>
     <string name="link_code_6">جوڑنے کا کوڈ (6 ہندسے)</string>
     <string name="your_number">آپ کا اپنا فون نمبر</string>
-    <string name="add_error">براہ کرم نام، نمبر اور 4 ہندسوں کا کوڈ لکھیں۔</string>
+    <string name="add_error">براہ کرم نام، پورا فون نمبر اور 4 ہندسوں کا کوڈ لکھیں۔</string>
     <string name="link_failed">یہ کوڈ نہیں چلا۔ پیغامات کے لیے محفوظ ہو گیا؛ بعد میں جوڑ سکتے ہیں۔</string>
     <string name="wheres_x">%1$s کتھے اے؟</string>
     <string name="ask_where_x">پچھو %1$s کتھے اے</string>

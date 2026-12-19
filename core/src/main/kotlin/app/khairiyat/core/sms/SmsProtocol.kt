@@ -101,7 +101,8 @@ object SmsProtocol {
 
     fun help(lang: ReplyLanguage, name: String, place: String?, time: String, battery: Int?, at: LatLng?, accuracyM: Float?): String {
         val p = lang.p()
-        return compose(lang, "${p.help} ${clean(name)}: ${p.comeGetMe}", at(lang, place), time, battery(lang, battery), at?.let { link(it, accuracyM) })
+        val head = if (name.isBlank()) "${p.help} ${p.comeGetMe}" else "${p.help} ${clean(name)}: ${p.comeGetMe}"
+        return compose(lang, head, at(lang, place), time, battery(lang, battery), at?.let { link(it, accuracyM) })
     }
 
     fun reached(lang: ReplyLanguage, place: String?, time: String, battery: Int?, at: LatLng, accuracyM: Float?) =
@@ -173,7 +174,8 @@ object SmsProtocol {
             }
             Kind.PAUSED -> backAt = times.lastOrNull()
             Kind.HELP -> {
-                who = Regex(Regex.escape(p.help) + """\s*([^:]+):""").find(rest)?.groupValues?.get(1)?.trim()
+                // Stop at the sentence end, so a help text with no name doesn't read the time's "9:" as one.
+                who = Regex(Regex.escape(p.help) + """\s*([^:.${p.stop}]+):""").find(rest)?.groupValues?.get(1)?.trim()
                 place = sentences.drop(1).firstOrNull { !isNoise(it) }?.let(::stripAt)
             }
             Kind.REACHED -> place = sentences.firstOrNull()?.removePrefix(p.reached)?.trim()?.ifEmpty { null }
