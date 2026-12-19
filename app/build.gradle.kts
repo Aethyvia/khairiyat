@@ -28,7 +28,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.khairiyat"
+        applicationId = "com.aethyvia.khairiyat"
         minSdk = 26
         targetSdk = 36
         // Raise versionCode by 1 for every upload to Play; versionName is what people see.

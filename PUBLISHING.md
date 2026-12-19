@@ -58,7 +58,7 @@ After your first upload, Play Console → Test and release → App integrity als
 
 ### 3a. Firebase project, no billing (Spark plan)
 1. Add project "Khairiyat". Turn Google Analytics **off** (the privacy policy says there are no analytics).
-2. Add an Android app with package `app.khairiyat`. Add the SHA-1 and SHA-256 of your upload key, your debug key and the Play app-signing key.
+2. Add an Android app with package `com.aethyvia.khairiyat`. Add the SHA-1 and SHA-256 of your upload key, your debug key and the Play app-signing key.
 3. Download `google-services.json` and put it in `app/`.
 4. **Build → Authentication → Sign-in method:** turn on **Anonymous**.
 5. **Build → Firestore Database:** create it in production mode. Pick a nearby region (e.g. `asia-south1`); this can't be changed later.
@@ -79,7 +79,7 @@ After your first upload, Play Console → Test and release → App integrity als
 1. In console.cloud.google.com, create a project "Khairiyat Maps" and link your billing account.
 2. **APIs & Services → Library:** turn on **Maps SDK for Android** and **Geocoding API**.
 3. **Credentials → Create API key**, then:
-   - Application restriction: **Android apps**. Add package `app.khairiyat` with each SHA-1 (upload, Play app-signing, debug).
+   - Application restriction: **Android apps**. Add package `com.aethyvia.khairiyat` with each SHA-1 (upload, Play app-signing, debug).
    - API restriction: only the two APIs above.
 4. **Quotas** (APIs & Services → Geocoding API → Quotas): cap requests per day at **330**. That stays inside the 10,000 free a month even if something goes wrong. The app already stops by itself before the limit.
 5. **Billing → Budgets & alerts:** set a budget of $1 with email alerts.
