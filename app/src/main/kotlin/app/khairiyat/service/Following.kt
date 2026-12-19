@@ -62,6 +62,12 @@ object Following {
         }
     }
 
+    /** Stop on Mum's "can see you live" notification: ends it now and tells their phone. */
+    fun stopByMe(c: Context, to: Person) {
+        stop(to)
+        c.graph.scope.launch { c.graph.smsSender.sendFollow(to.phone, Follow.End, "followend:${to.id}") }
+    }
+
     /** "Stop" from [from]: only the person being sent updates can stop them. */
     @Synchronized
     fun stop(from: Person) {

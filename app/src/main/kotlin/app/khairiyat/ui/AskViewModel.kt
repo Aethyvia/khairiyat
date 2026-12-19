@@ -11,6 +11,10 @@ import app.khairiyat.core.model.Person
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.data.LastHeard
 import app.khairiyat.graph
+import app.khairiyat.notify.ActionReceiver
+import app.khairiyat.notify.Notifications
+import app.khairiyat.sms.Delivery
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +50,10 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
     private val jobs = mutableMapOf<String, Job>()
     private val namedAt = mutableMapOf<String, LatLng>()
 
+    init {
+        viewModelScope.launch { ActionReceiver.stopFollow.collect { stop(it) } }
+    }
+
     private fun edit(id: String, f: (AskUi) -> AskUi) = _all.update { m -> m[id]?.let { m + (id to f(it)) } ?: m }
 
     /** [follow]: keep getting their position for 30 minutes after the reply. */
@@ -55,7 +63,14 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         namedAt.remove(id)
         g.smsSender.forget("ask:$id")
         _all.update { it + (id to AskUi(person, follow)) }
+        val c = getApplication<Application>()
+        Notifications.followEnded(c, person)
+        Notifications.asking(c, person, delivered = false)
         jobs[id] = viewModelScope.launch {
+            launch {
+                val d = g.smsSender.status.first { it["ask:$id"] == Delivery.DELIVERED || it["ask:$id"] == Delivery.FAILED }["ask:$id"]
+                if (d == Delivery.DELIVERED) Notifications.asking(c, person, delivered = true) else Notifications.askEnded(c, person)
+            }
             // Your own position, for distance and direction. Kept fresh while following (driving to them).
             launch {
                 while (true) {
@@ -73,6 +88,7 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
     fun stop(personId: String) {
         jobs.remove(personId)?.cancel()
         edit(personId) { it.copy(phase = Phase.LIVE_ENDED) }
+        _all.value[personId]?.let { Notifications.followEnded(getApplication(), it.person) }
     }
 
     /** Silent updates carry no street name: this phone looks it up, free, when they have moved. */
@@ -91,6 +107,7 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         is AskEvent.Live -> {
             g.inbox.record(LastHeard(s.person.id, SmsProtocol.Kind.HERE, null, e.fix.at, e.fix.accuracyM, e.fix.batteryPct, e.fix.time, viaLive = true))
             if (s.phase == Phase.LIVE) nameIfMoved(s.person.id, e.fix.at) else namedAt[s.person.id] = e.fix.at
+            Notifications.following(getApplication(), s.person, e.fix.at, s.placeName, s.me, e.fix.time, e.endsAt, Duration.ofMinutes(30))
             s.copy(phase = Phase.LIVE, fix = e.fix, liveEndsAt = e.endsAt)
         }
         is AskEvent.TextReply -> {
@@ -100,8 +117,8 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
                 fix = fix, placeName = r.placeName, reply = r, repliedAt = e.receivedAt)
         }
         is AskEvent.Paused -> s.copy(phase = Phase.PAUSED, backAt = e.backAt)
-        AskEvent.NoReply -> s.copy(phase = Phase.NO_REPLY)
-        AskEvent.LiveEnded -> s.copy(phase = Phase.LIVE_ENDED)
+        AskEvent.NoReply -> { Notifications.askEnded(getApplication(), s.person); s.copy(phase = Phase.NO_REPLY) }
+        AskEvent.LiveEnded -> { Notifications.followEnded(getApplication(), s.person); s.copy(phase = Phase.LIVE_ENDED) }
         AskEvent.SilentFailed -> {
             viewModelScope.launch { g.settings.update { st -> st.copy(people = st.people.map { if (it.id == s.person.id) it.copy(silentTexts = false) else it }) } }
             s

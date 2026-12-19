@@ -89,10 +89,22 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mum" />
         </receiver>
-        <receiver android:name=".widget.AskerWidget" android:exported="false" android:label="@string/widget_you">
+        <receiver android:name=".widget.AskerWidget" android:exported="false" android:label="@string/w_answer">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_you" />
         </receiver>
+        <receiver android:name=".widget.CompassWidget" android:exported="false" android:label="@string/w_compass">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compass" />
+        </receiver>
+        <receiver android:name=".widget.PersonWidget" android:exported="false" android:label="@string/w_person">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_person" />
+        </receiver>
+        <!-- The home screen opens this when a person tile is added, so it must be exported. -->
+        <activity android:name=".widget.PickPersonActivity" android:exported="true" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
 
         <!-- Lets AppCompat remember the chosen language on Android 12 and older -->
         <service

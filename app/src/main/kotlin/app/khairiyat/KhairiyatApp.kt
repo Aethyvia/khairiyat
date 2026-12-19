@@ -109,6 +109,7 @@ class AppGraph(private val app: Application) {
                 when (reply.kind) {
                     SmsProtocol.Kind.REACHED, SmsProtocol.Kind.LOW_BATTERY -> Notifications.update(app, person, reply)
                     SmsProtocol.Kind.HERE, SmsProtocol.Kind.LAST_KNOWN -> Notifications.answered(app, person, reply)
+                    SmsProtocol.Kind.PAUSED -> Notifications.paused(app, person, reply)
                     else -> Unit
                 }
                 Widgets.refresh(app)

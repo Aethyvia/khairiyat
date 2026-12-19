@@ -38,6 +38,10 @@ import app.khairiyat.ui.screens.LanguageScreen
 import app.khairiyat.ui.screens.LaunchScreen
 import app.khairiyat.ui.screens.SupportScreen
 import app.khairiyat.ui.screens.PrivacyScreen
+import app.khairiyat.ui.screens.PickPersonScreen
+import app.khairiyat.ui.screens.WidgetsScreen
+import app.khairiyat.ui.screens.pin
+import app.khairiyat.widget.PersonWidget
 import app.khairiyat.ui.screens.MumHome
 import app.khairiyat.ui.screens.PauseScreen
 import app.khairiyat.ui.screens.PeopleScreen
@@ -133,6 +137,11 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("reply_text") { ReplyTextScreen(nav) }
         composable("support") { SupportScreen(nav) }
         composable("privacy") { PrivacyScreen(nav) }
+        composable("widgets") { WidgetsScreen(nav) }
+        composable("widget_pick") {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            PickPersonScreen({ nav.popBackStack() }, null) { p -> pin(ctx, PersonWidget::class.java, p.id); nav.popBackStack() }
+        }
         composable("people_edit") { PeopleScreen(nav, inSettings = true) }
         composable("find_list") { FindListScreen(nav) }
         composable("role_edit") { RoleScreen(nav, inSettings = true) }

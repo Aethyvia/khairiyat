@@ -65,6 +65,7 @@ class SharingService : LifecycleService() {
         lifecycleScope.launch {
             graph.settings.flow.collectLatest { s ->
                 Notifications.refreshSharing(this@SharingService, s)
+                app.khairiyat.widget.Widgets.refresh(this@SharingService)
                 registerGeofences()
             }
         }

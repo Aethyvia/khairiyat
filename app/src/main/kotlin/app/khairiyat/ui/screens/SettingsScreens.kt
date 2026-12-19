@@ -73,6 +73,7 @@ fun SettingsScreen(nav: NavController) {
         if (s.role.asks) NavRow(stringResource(R.string.people_you_ask), Notifications.names(ctx, s.finds.map { it.name }, ""), { nav.navigate("find_list") }, KIcons.Send)
         NavRow(stringResource(R.string.role_title), stringResource(when (s.role) { Role.FIND -> R.string.role_find; Role.SHARE -> R.string.role_share; Role.BOTH -> R.string.role_both }),
             { nav.navigate("role_edit") }, KIcons.Heart)
+        NavRow(stringResource(R.string.widgets), null, { nav.navigate("widgets") }, KIcons.Pin)
         NavRow(stringResource(R.string.accessibility), stringResource(R.string.access_summary), { nav.navigate("access") }, KIcons.TextSize)
         val lang = LangChoice.of(s.language)
         NavRow(stringResource(R.string.language), lang.name, { nav.navigate("language_edit") }, KIcons.Globe)

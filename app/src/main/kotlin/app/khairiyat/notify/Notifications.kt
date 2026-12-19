@@ -60,6 +60,26 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** Their initial on a yellow circle, so it's clear at a glance who it's about. */
+    private fun face(name: String): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC629.toInt() }
+        cv.drawCircle(64f, 64f, 64f, p)
+        p.apply { color = 0xFF1B2260.toInt(); textSize = 60f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER }
+        cv.drawText(name.take(1).uppercase(), 64f, 64f - (p.descent() + p.ascent()) / 2, p)
+        return b
+    }
+
+    /** Who it's about, and "Said out loud" when it was. */
+    private fun NotificationCompat.Builder.about(c: Context, who: Person, spoken: Boolean = false) = apply {
+        setLargeIcon(face(who.name))
+        if (spoken && c.graph.settings.flow.value.access.sayAlerts) setSubText(c.getString(R.string.said_aloud))
+    }
+
+    /** Listen: says the notification again. */
+    private fun listen(c: Context, text: String, req: Int) = action(c, ActionReceiver.LISTEN, req, text)
+
     private fun dial(c: Context, phone: String, req: Int) = PendingIntent.getActivity(
         c, req, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")), PendingIntent.FLAG_IMMUTABLE,
     )
@@ -79,7 +99,7 @@ object Notifications {
     fun sharing(c: Context, s: AppSettings): Notification {
         val who = names(c, s.helpers.map { it.name })
         val paused = s.pausedUntil?.takeIf { it.isAfter(java.time.Instant.now()) }
-        val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, who)
+        val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, who).replaceFirstChar { it.uppercase() }
         return base(c, CH_SHARING, c.getString(R.string.n_sharing_title), text)
             .setOngoing(true).setSilent(true)
             .setContentIntent(open(c, "mum_home", 10))
@@ -96,8 +116,9 @@ object Notifications {
         val title = c.getString(R.string.n_asked, asker.name)
         val text = if (reply?.kind == SmsProtocol.Kind.PAUSED) c.getString(R.string.n_told_paused, asker.name)
         else c.getString(R.string.n_now_knows, asker.name, where)
-        post(c, 100 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text)
+        post(c, 100 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text).about(c, asker, spoken = true)
             .setContentIntent(open(c, "mum_home", 20))
+            .addAction(0, c.getString(R.string.listen), listen(c, "$title. $text", 23))
             .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 21))
             .addAction(0, c.getString(R.string.pause), open(c, "pause", 22))
             .build())
@@ -108,10 +129,14 @@ object Notifications {
         val until = time(c, java.time.Instant.now().plus(length))
         val title = c.getString(R.string.n_live_title, asker.name)
         val text = c.getString(R.string.n_live_text, until)
-        post(c, 200 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text)
-            .setContentIntent(open(c, "mum_home", 30))
+        // Stop asks to unlock first, so someone else holding the phone can't end it.
+        val stop = NotificationCompat.Action.Builder(0, c.getString(R.string.stop), action(c, ActionReceiver.STOP_SHARE, 32, asker.id))
+            .setAuthenticationRequired(true).build()
+        post(c, 200 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text).about(c, asker, spoken = true)
+            .setOngoing(true).setContentIntent(open(c, "mum_home", 30))
+            .addAction(0, c.getString(R.string.listen), listen(c, "$title. $text", 33))
+            .addAction(stop)
             .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 31))
-            .addAction(0, c.getString(R.string.stop_sharing_now), open(c, "pause", 32))
             .build())
         say(c, "$title. $text")
     }
@@ -129,10 +154,11 @@ object Notifications {
         val title = c.getString(R.string.needs_you, who.name)
         val text = c.getString(R.string.pressed_help, reply.timeText ?: "") + (reply.placeName?.let { " $it." } ?: "")
         val full = open(c, "help/${who.id}", 50)
-        post(c, HELP_ID, base(c, CH_HELP, title, text)
+        post(c, HELP_ID, base(c, CH_HELP, title, text).about(c, who).setColor(0xFFC9205A.toInt())
             .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setFullScreenIntent(full, true).setContentIntent(full).setOngoing(true)
             .addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 51))
+            .apply { maps(c, who, reply)?.let { addAction(0, c.getString(R.string.map), it) } }
             .addAction(0, c.getString(R.string.im_coming), action(c, ActionReceiver.COMING, 52, who.id))
             .build())
         flash(c)
@@ -153,8 +179,10 @@ object Notifications {
 
     fun someoneComing(c: Context, who: Person) {
         val text = c.getString(R.string.is_coming, who.name)
-        post(c, 400 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, c.getString(R.string.n_coming_text, who.name))
+        val more = c.getString(R.string.n_coming_text, who.name)
+        post(c, 400 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, more).about(c, who, spoken = true)
             .setContentIntent(open(c, "help_sent", 60))
+            .addAction(0, c.getString(R.string.listen), listen(c, "$text. $more", 62))
             .addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 61)).build())
         say(c, text)
     }
@@ -164,11 +192,55 @@ object Notifications {
         val title = c.getString(R.string.n_answered, who.name)
         val detail = listOfNotNull(reply.placeName, reply.timeText, reply.batteryPct?.let { c.getString(R.string.battery_x, it) }).joinToString(" · ")
         // One per person, updated in place, so updates by text don't stack up or buzz each minute.
-        val n = base(c, CH_ALERTS, title, detail).setOnlyAlertOnce(true).setContentIntent(open(c, "answer/${who.id}", 80 + who.id.hashCode()))
+        // "Asking…" is replaced by the answer; cancelled first so the answer still makes a sound.
+        if (asking.remove(who.id)) NotificationManagerCompat.from(c).cancel(answerId(who))
+        val n = base(c, CH_ALERTS, title, detail).about(c, who).setOnlyAlertOnce(true).setContentIntent(open(c, "answer/${who.id}", 80 + who.id.hashCode()))
         maps(c, who, reply)?.let { n.addAction(0, c.getString(R.string.open_maps), it) }
         n.addAction(0, c.getString(R.string.call), dial(c, who.phone, 82))
-        post(c, 600 + who.id.hashCode() % 1000, n.build())
+        post(c, answerId(who), n.build())
     }
+
+    private fun answerId(who: Person) = 600 + who.id.hashCode() % 1000
+    private val asking = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /** Your phone, after Ask: "Asking Mum…", then "Delivered", then it turns into the answer. Quiet. */
+    fun asking(c: Context, who: Person, delivered: Boolean) {
+        if (!delivered) asking += who.id else if (who.id !in asking) return
+        val text = if (delivered) c.getString(R.string.delivered_to, who.name) + ". " + c.getString(R.string.waiting_answer) else c.getString(R.string.sending_now)
+        post(c, answerId(who), base(c, CH_ALERTS, c.getString(R.string.asking_x, who.name), text).about(c, who)
+            .setSilent(true).setContentIntent(open(c, "ask/${who.id}", 83 + who.id.hashCode())).build())
+    }
+
+    /** No answer, or not sent: the screen says why; the notification just goes. */
+    fun askEnded(c: Context, who: Person) { if (asking.remove(who.id)) NotificationManagerCompat.from(c).cancel(answerId(who)) }
+
+    /** Your phone: they paused sharing. Calm, since it's their choice. */
+    fun paused(c: Context, who: Person, reply: SmsProtocol.Reply) {
+        asking.remove(who.id)
+        val text = reply.backAt?.let { c.getString(R.string.n_paused_text, it) } ?: c.getString(R.string.n_paused_text2)
+        post(c, answerId(who), base(c, CH_ALERTS, c.getString(R.string.n_paused, who.name), text).about(c, who)
+            .setContentIntent(open(c, "home", 84)).addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 85)).build())
+    }
+
+    /** Your phone, while following: stays up with the time left, Directions, Call and Stop. */
+    fun following(c: Context, who: Person, at: app.khairiyat.core.model.LatLng, place: String?, me: app.khairiyat.core.model.LatLng?,
+                  updated: java.time.Instant, endsAt: java.time.Instant, length: Duration) {
+        val left = Duration.between(java.time.Instant.now(), endsAt).coerceAtLeast(Duration.ZERO)
+        val used = (length - left).toMinutes().toInt().coerceIn(0, length.toMinutes().toInt())
+        val text = listOfNotNull(me?.let { app.khairiyat.core.geo.Geo.relative(it, at) }, place,
+            c.getString(R.string.updated_at, time(c, updated))).joinToString(" · ")
+        val go = PendingIntent.getActivity(c, 86, Intent(Intent.ACTION_VIEW,
+            Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        post(c, 700 + who.id.hashCode() % 1000, base(c, CH_SHARING, c.getString(R.string.following_x, who.name), text).about(c, who)
+            .setOngoing(true).setSilent(true).setProgress(length.toMinutes().toInt(), used, false)
+            .setContentIntent(open(c, "follow/${who.id}", 87 + who.id.hashCode()))
+            .addAction(0, c.getString(R.string.directions), go)
+            .addAction(0, c.getString(R.string.call), dial(c, who.phone, 88))
+            .addAction(0, c.getString(R.string.stop), action(c, ActionReceiver.STOP_FOLLOW, 89, who.id))
+            .build())
+    }
+
+    fun followEnded(c: Context, who: Person) = NotificationManagerCompat.from(c).cancel(700 + who.id.hashCode() % 1000)
 
     /** Arrived, low battery: only told when something changes. */
     fun update(c: Context, who: Person, reply: SmsProtocol.Reply) {
@@ -226,12 +298,27 @@ class ActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             REACHED -> MumActions.reached(context)
             COMING -> intent.getStringExtra("arg")?.let { iAmComing(context, it) }
+            LISTEN -> intent.getStringExtra("arg")?.let { Speaker.get(context).speak(it) }
+            STOP_FOLLOW -> intent.getStringExtra("arg")?.let { stopFollow.tryEmit(it) }
+            STOP_SHARE -> context.graph.person(intent.getStringExtra("arg") ?: "")?.let { app.khairiyat.service.Following.stopByMe(context, it) }
+            PINNED -> {
+                val id = intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+                val person = intent.getStringExtra("arg")
+                if (id != -1 && person != null) app.khairiyat.widget.PersonWidget.setPerson(context, id, person)
+            }
         }
     }
 
     companion object {
         const val REACHED = "app.khairiyat.REACHED"
         const val COMING = "app.khairiyat.COMING"
+        const val LISTEN = "app.khairiyat.LISTEN"
+        const val STOP_FOLLOW = "app.khairiyat.STOP_FOLLOW"
+        const val STOP_SHARE = "app.khairiyat.STOP_SHARE"
+        const val PINNED = "app.khairiyat.PINNED"
+
+        /** Stop on the following notification: the ask screens listen for it. */
+        val stopFollow = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
 
         /** "I'm coming" goes to the person who needs help and to everyone else on the list. */
         fun iAmComing(context: Context, personId: String) {
