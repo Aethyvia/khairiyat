@@ -38,9 +38,18 @@ def sent(port):
 
 
 def call_state(port):
-    """0 idle, 1 ringing, 2 in a call (or dialling)."""
+    """0 idle, 1 ringing, 2 in a call."""
     m = re.search(r"mCallState=(\d)", adb(port, "shell", "dumpsys", "telephony.registry"))
     return int(m.group(1)) if m else 0
+
+
+CALL = re.compile(r"_id=(\d+), number=(.*?), type=2")
+
+
+def dialled(port):
+    """Outgoing calls in the call log as (id, number). The emulator ends them at once, but logs them."""
+    out = adb(port, "shell", "content", "query", "--uri", "content://call_log/calls", "--projection", "_id:number:type")
+    return sorted((int(m.group(1)), m.group(2)) for m in map(CALL.search, out.splitlines()) if m)
 
 
 def target(address, sender):
@@ -50,8 +59,8 @@ def target(address, sender):
 
 def main():
     last = {p: max([r[0] for r in sent(p)], default=0) for p in PORTS}
-    calls = {p: call_state(p) for p in PORTS}
-    ringing = {}  # caller port -> port we made ring
+    last_call = {p: max([c[0] for c in dialled(p)], default=0) for p in PORTS}
+    ringing = {}  # port ringing -> (caller number, when it started)
     print(f"Relaying between {', '.join(number(p) for p in PORTS)}. Ctrl+C to stop.", flush=True)
     while True:
         for p in PORTS:
@@ -63,18 +72,24 @@ def main():
                 if to:
                     adb(to, "emu", "sms", "send", number(p), body)
                     print(f"text {number(p)} -> {number(to)}: {body}", flush=True)
-            state = call_state(p)
-            if state == 2 and calls[p] == 0 and p not in ringing and p not in ringing.values():
-                # This phone started dialling: ring the other one from this number.
-                to = next(q for q in PORTS if q != p)
-                adb(to, "emu", "gsm", "call", number(p))
-                ringing[p] = to
-                print(f"call {number(p)} -> {number(to)}", flush=True)
-            elif state == 0 and p in ringing:
-                to = ringing.pop(p)
-                adb(to, "emu", "gsm", "cancel", number(p))
-                print(f"call {number(p)} ended", flush=True)
-            calls[p] = state
+            for i, dialled_number in dialled(p):
+                if i <= last_call[p]:
+                    continue
+                last_call[p] = i
+                to = target(dialled_number, p)
+                if to:
+                    adb(to, "emu", "gsm", "call", number(p))
+                    ringing[to] = (number(p), time.time())
+                    print(f"call {number(p)} -> {number(to)} (rings for up to 30 s)", flush=True)
+        # Stop ringing after 30 s if nobody answered; an answered call is left alone.
+        for to, (caller, since) in list(ringing.items()):
+            state = call_state(to)
+            if state == 1 and time.time() - since > 30:
+                adb(to, "emu", "gsm", "cancel", caller)
+                print(f"call {caller} -> {number(to)} not answered", flush=True)
+                del ringing[to]
+            elif state != 1 and time.time() - since > 3:
+                del ringing[to]
         time.sleep(1.5)
 
 
