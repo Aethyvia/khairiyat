@@ -152,7 +152,7 @@ object Notifications {
     fun helpAlarm(c: Context, who: Person, reply: SmsProtocol.Reply) {
         Ringer.loud(c)
         val title = c.getString(R.string.needs_you, who.name)
-        val text = c.getString(R.string.pressed_help, reply.timeText ?: "") + (reply.placeName?.let { " $it." } ?: "")
+        val text = c.getString(R.string.pressed_help, reply.timeText ?: "") + (reply.placeName?.let { " ${it.replaceFirstChar { ch -> ch.uppercase() }}." } ?: "")
         val full = open(c, "help/${who.id}", 50)
         post(c, HELP_ID, base(c, CH_HELP, title, text).about(c, who).setColor(0xFFC9205A.toInt())
             .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -231,8 +231,9 @@ object Notifications {
             c.getString(R.string.updated_at, time(c, updated))).joinToString(" · ")
         val go = PendingIntent.getActivity(c, 86, Intent(Intent.ACTION_VIEW,
             Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        post(c, 700 + who.id.hashCode() % 1000, base(c, CH_SHARING, c.getString(R.string.following_x, who.name), text).about(c, who)
-            .setOngoing(true).setSilent(true).setProgress(length.toMinutes().toInt(), used, false)
+        post(c, 700 + who.id.hashCode() % 1000, base(c, CH_ALERTS, c.getString(R.string.following_x, who.name), text).about(c, who)
+            // In the main section and on its own, not tucked in with the quiet Sharing one.
+            .setOngoing(true).setSilent(true).setGroup("follow:${who.id}").setProgress(length.toMinutes().toInt(), used, false)
             .setContentIntent(open(c, "follow/${who.id}", 87 + who.id.hashCode()))
             .addAction(0, c.getString(R.string.directions), go)
             .addAction(0, c.getString(R.string.call), dial(c, who.phone, 88))

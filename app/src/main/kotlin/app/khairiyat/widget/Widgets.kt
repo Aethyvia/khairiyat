@@ -56,9 +56,17 @@ object Widgets {
 
     /** "6 minutes ago · Battery 63%". */
     internal fun ago(c: Context, h: LastHeard): String = listOfNotNull(
-        DateUtils.getRelativeTimeSpanString(h.time.toEpochMilli()).toString(),
+        since(c, h.time, short = false),
         h.batteryPct?.let { c.getString(R.string.battery_x, it) },
     ).joinToString(" · ")
+
+    /** "Just now" rather than "0 minutes ago". */
+    internal fun since(c: Context, t: Instant, short: Boolean): String {
+        val ms = t.toEpochMilli()
+        if (System.currentTimeMillis() - ms < DateUtils.MINUTE_IN_MILLIS) return c.getString(R.string.just_now)
+        return DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+            if (short) DateUtils.FORMAT_ABBREV_RELATIVE else 0).toString()
+    }
 
     /** Whoever answered last, for the two answer widgets. */
     internal fun latest(c: Context): Pair<Person?, LastHeard?> {
@@ -72,7 +80,7 @@ object Widgets {
     internal fun answerCard(c: Context, layout: Int, p: Person?, heard: LastHeard?): RemoteViews {
         val v = RemoteViews(c.packageName, layout)
         v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.app_name))
-        v.setTextViewText(R.id.w_place, heard?.placeName ?: if (heard?.at != null) c.getString(R.string.place_on_map) else c.getString(R.string.not_asked_yet))
+        v.setTextViewText(R.id.w_place, heard?.placeName?.replaceFirstChar { it.uppercase() } ?: if (heard?.at != null) c.getString(R.string.place_on_map) else c.getString(R.string.not_asked_yet))
         v.setTextViewText(R.id.w_ago, heard?.let { ago(c, it) } ?: "")
         val answer = if (p != null && heard?.at != null) "answer/${p.id}" else "home"
         v.setOnClickPendingIntent(R.id.w_root, open(c, answer, 912))
@@ -96,6 +104,7 @@ class MumWidget : AppWidgetProvider() {
             // Both open the Pause screen: it asks to unlock first, so nobody else can switch sharing off.
             v.setTextViewText(R.id.w_pause, c.getString(if (paused != null) R.string.resume else R.string.pause))
             v.setInt(R.id.w_pause, "setBackgroundResource", if (paused != null) R.drawable.widget_btn_yellow else R.drawable.widget_btn_lilac)
+            v.setTextViewCompoundDrawablesRelative(R.id.w_pause, if (paused != null) R.drawable.ic_w_check else R.drawable.ic_w_pause, 0, 0, 0)
             v.setOnClickPendingIntent(R.id.w_pause, Widgets.open(c, "pause", 903))
             v.setOnClickPendingIntent(R.id.w_reached, PendingIntent.getBroadcast(
                 c, 900, Intent(c, ActionReceiver::class.java).setAction(ActionReceiver.REACHED), PendingIntent.FLAG_IMMUTABLE))
@@ -184,7 +193,7 @@ class PersonWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.w_face, p?.name?.take(1)?.uppercase() ?: "?")
             v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.pick_person))
             v.setTextViewText(R.id.w_place, heard?.let { h ->
-                listOfNotNull(h.placeName, DateUtils.getRelativeTimeSpanString(h.time.toEpochMilli(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()).joinToString(" · ")
+                listOfNotNull(h.placeName, Widgets.since(c, h.time, short = true)).joinToString(" · ")
             } ?: if (p != null) c.getString(R.string.not_asked_yet) else "")
             if (p != null) {
                 v.setOnClickPendingIntent(R.id.w_ask, Widgets.open(c, "ask/${p.id}", 2000 + id))

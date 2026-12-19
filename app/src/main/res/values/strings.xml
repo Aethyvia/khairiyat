@@ -330,4 +330,5 @@
     <string name="n_paused_text2">Their choice, not an emergency.</string>
     <string name="map">Map</string>
     <string name="said_aloud">Said out loud</string>
+    <string name="just_now">Just now</string>
 </resources>

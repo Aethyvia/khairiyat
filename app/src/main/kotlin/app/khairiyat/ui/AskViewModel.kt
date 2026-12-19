@@ -75,7 +75,7 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
             launch {
                 while (true) {
                     val me = g.location.current(Duration.ofSeconds(20)) ?: g.location.lastKnown()
-                    me?.let { f -> edit(id) { it.copy(me = f.at) } }
+                    me?.let { f -> edit(id) { it.copy(me = f.at) }; _all.value[id]?.let(::postFollowing) }
                     if (_all.value[id]?.follow != true) break
                     delay(30_000)
                 }
@@ -102,13 +102,19 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The following notification, kept up to date with their place and your own. */
+    private fun postFollowing(u: AskUi) {
+        val fix = u.fix ?: return
+        val ends = u.liveEndsAt ?: return
+        if (u.phase == Phase.LIVE) Notifications.following(getApplication(), u.person, fix.at, u.placeName, u.me, fix.time, ends, Duration.ofMinutes(30))
+    }
+
     private fun reduce(s: AskUi, e: AskEvent): AskUi = when (e) {
         is AskEvent.Asking -> s.copy(startedAt = e.at)
         is AskEvent.Live -> {
             g.inbox.record(LastHeard(s.person.id, SmsProtocol.Kind.HERE, null, e.fix.at, e.fix.accuracyM, e.fix.batteryPct, e.fix.time, viaLive = true))
             if (s.phase == Phase.LIVE) nameIfMoved(s.person.id, e.fix.at) else namedAt[s.person.id] = e.fix.at
-            Notifications.following(getApplication(), s.person, e.fix.at, s.placeName, s.me, e.fix.time, e.endsAt, Duration.ofMinutes(30))
-            s.copy(phase = Phase.LIVE, fix = e.fix, liveEndsAt = e.endsAt)
+            s.copy(phase = Phase.LIVE, fix = e.fix, liveEndsAt = e.endsAt).also(::postFollowing)
         }
         is AskEvent.TextReply -> {
             val r = e.reply

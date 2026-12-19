@@ -342,4 +342,5 @@ S = {
 "n_paused_text2": ("Their choice, not an emergency.", "ان کی مرضی، کوئی ایمرجنسی نہیں۔", "Un ki marzi, koi emergency nahi."),
 "map": ("Map", "نقشہ", "Naqsha"),
 "said_aloud": ("Said out loud", "بول کر سنایا", "Bol kar sunaya"),
+"just_now": ("Just now", "ابھی ابھی", "Abhi abhi"),
 }
