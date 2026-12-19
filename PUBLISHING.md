@@ -98,6 +98,9 @@ The easiest way is through Play itself: upload the release to **Internal testing
 - [ ] Languages: phone A in English, phone B in Urdu. Each gets texts in its own language.
 - [ ] A number that isn't on the list asks: no reply is sent.
 - [ ] Accessibility: large text, Listen, hold-to-press.
+- [ ] Widgets (Settings → Widgets): each "Add to home screen" adds the widget. Ask one person: picking the person works. Answer cards update when a reply comes; Open in Maps shows only once there's a location.
+- [ ] Mum's widget: Pause and Resume ask to unlock; I've reached sends; Come and get me counts down first. Paused shows "Paused until …".
+- [ ] Notification buttons work from the lock screen: Listen, Call, Stop (asks to unlock), Directions, I'm coming.
 
 Send me anything that fails (a screenshot and what you did), and I'll fix it.
 
