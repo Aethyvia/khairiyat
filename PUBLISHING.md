@@ -67,7 +67,7 @@ Everything goes by SMS from the users' own SIMs, so they need a message package 
 
 Ask a native speaker to read:
 - `core/src/main/kotlin/app/khairiyat/core/sms/Phrasebook.kt`: the SMS wording. **Most important**, because it's what family members receive.
-- `tools/strings_core.py`: Urdu and Roman Urdu screens.
+- `tools/strings_core.py`: Urdu and Roman Urdu screens (Roman Urdu: Settings → English letters, under Language).
 
 To add a language later: a complete column in `strings_core.py`, an entry in `Phrasebook.kt` and `ReplyLanguage`, and one line in `LangChoice.all`.
 

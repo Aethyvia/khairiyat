@@ -18,7 +18,7 @@ Some networks drop data SMS. Two checks, so following still works:
 
 ## Languages
 
-There are two for now, English and Urdu, and Urdu can be shown in English letters (Roman Urdu). One "English letters" switch on the Language screen changes the screens and texts; Settings → Reply text can set the texts on their own. More come back once a native speaker has translated every screen.
+There are two for now, English and Urdu, and Urdu can be shown in English letters (Roman Urdu). One "English letters" switch in Settings, just under Language, changes the screens and texts; Settings → Reply text can set the texts on their own. More come back once a native speaker has translated every screen.
 
 People in one family can each use a different language:
 

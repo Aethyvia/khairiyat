@@ -148,6 +148,13 @@ data class LangChoice(
         /** The language a reply language belongs to, in its script or in English letters. */
         fun forReply(r: ReplyLanguage) = all.firstOrNull { it.reply == r || it.latinReply == r } ?: all[0]
 
+        /** Screens and texts in [c], or in its English letters. Texts can still be set alone in Settings > Reply text. */
+        suspend fun set(settings: app.khairiyat.data.SettingsRepository, c: LangChoice, latin: Boolean) {
+            val tag = if (latin && c.latinTag != null) c.latinTag else c.tag
+            settings.update { it.copy(language = tag, replyLanguage = if (latin && c.latinReply != null) c.latinReply else c.reply) }
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+        }
+
         /** "اردو, English letters" rather than a separate "Roman Urdu". */
         fun replyLabel(r: ReplyLanguage, lettersWord: String) = forReply(r).let { if (r == it.latinReply) "${it.name}, $lettersWord" else it.name }
     }
@@ -160,15 +167,9 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val current = LangChoice.of(s.language)
-    val letters = current.latinTag != null && s.language == current.latinTag
-    // Screens and texts both follow; texts can still be changed alone in Settings > Reply text.
-    fun apply(c: LangChoice, latin: Boolean) {
-        val tag = if (latin && c.latinTag != null) c.latinTag else c.tag
-        if (tag == s.language) return
-        scope.launch {
-            g.settings.update { it.copy(language = tag, replyLanguage = if (latin && c.latinReply != null) c.latinReply else c.reply) }
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
-        }
+    // English letters is its own switch on the Settings screen.
+    fun apply(c: LangChoice) {
+        if (c != current) scope.launch { LangChoice.set(g.settings, c, false) }
     }
     val title = stringResource(if (inSettings) R.string.language else R.string.lang_title)
     KScreen(bottom = if (inSettings) null else ({ BigButton(stringResource(R.string.start), KIcons.ArrowRight, { nav.navigate("role") }) })) {
@@ -187,7 +188,7 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (on) K.c.navy else K.c.white),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable { apply(c, false) }.padding(horizontal = 14.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable { apply(c) }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) K.c.yellow else K.c.lilac), contentAlignment = Alignment.Center) {
@@ -198,9 +199,6 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
                     c.english?.let { Text(it, style = K.t.small, color = if (on) K.c.white else K.c.muted) }
                 }
             }
-        }
-        if (current.latinTag != null) {
-            ToggleRow(stringResource(R.string.english_letters), stringResource(R.string.english_letters_all), letters, { apply(current, !letters) })
         }
         Text(stringResource(R.string.more_languages), style = K.t.body1, color = K.c.navy)
     }

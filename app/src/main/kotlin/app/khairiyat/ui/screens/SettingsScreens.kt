@@ -74,8 +74,14 @@ fun SettingsScreen(nav: NavController) {
         NavRow(stringResource(R.string.role_title), stringResource(when (s.role) { Role.FIND -> R.string.role_find; Role.SHARE -> R.string.role_share; Role.BOTH -> R.string.role_both }),
             { nav.navigate("role_edit") }, KIcons.Heart)
         NavRow(stringResource(R.string.accessibility), stringResource(R.string.access_summary), { nav.navigate("access") }, KIcons.TextSize)
-        NavRow(stringResource(R.string.language), LangChoice.of(s.language).name,
-            { nav.navigate("language_edit") }, KIcons.Globe)
+        val lang = LangChoice.of(s.language)
+        NavRow(stringResource(R.string.language), lang.name, { nav.navigate("language_edit") }, KIcons.Globe)
+        if (lang.latinTag != null) {
+            val letters = s.language == lang.latinTag
+            ToggleRow(stringResource(R.string.english_letters), stringResource(R.string.english_letters_all), letters, {
+                scope.launch { LangChoice.set(g.settings, lang, !letters) }
+            })
+        }
 
         Text(stringResource(R.string.for_helper), style = K.t.h2, color = K.c.navy, modifier = Modifier.padding(top = 12.dp))
         Text(stringResource(R.string.for_helper_sub), style = K.t.small, color = K.c.navy)
