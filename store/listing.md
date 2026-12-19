@@ -43,7 +43,7 @@ Normal SMS charges from your mobile network apply.
 
 **Category:** Lifestyle (or Parenting)
 **Tags:** family locator, safety
-**Contact email:** [CONTACT EMAIL]
+**Contact email:** help@aethyvia.com
 **Privacy policy:** https://[YOUR-PROJECT].web.app/privacy
 
 **Graphics:** `store/icon-512.png` (icon) and `store/feature-graphic-1024x500.png` (feature graphic). You still need 2 to 8 phone screenshots from a real device: Welcome, Mum's home (two big buttons), Asking, the reply with map, Pause, and Accessibility.

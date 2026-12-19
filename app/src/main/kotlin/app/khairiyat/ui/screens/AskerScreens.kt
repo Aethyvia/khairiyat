@@ -248,7 +248,8 @@ fun AskFlow(nav: NavController, personId: String, vm: AskViewModel) {
     val g = LocalContext.current.graph
     val person = g.person(personId) ?: run { nav.popBackStack(); return }
     val ui by vm.ui.collectAsStateWithLifecycle()
-    LaunchedEffect(personId) { if (ui?.person?.id != personId || ui?.phase in listOf(Phase.LIVE_ENDED, Phase.NO_REPLY)) vm.ask(person) }
+    // Every way here is an Ask button: carry on with one still running, otherwise ask afresh (never show an old answer).
+    LaunchedEffect(personId) { if (ui?.person?.id != personId || ui?.phase !in listOf(Phase.ASKING, Phase.LIVE)) vm.ask(person) }
     val u = ui ?: return
     when (u.phase) {
         Phase.ASKING -> AskingScreen(nav, u)
