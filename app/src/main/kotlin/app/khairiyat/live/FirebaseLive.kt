@@ -52,7 +52,7 @@ class LiveUnavailableException(msg: String) : IOException(msg)
  * Positions are overwritten in place, never kept as a history. The free plan has no TTL policies,
  * so the phones delete finished sessions and old link codes themselves (see [cleanUp]).
  */
-class FirebaseLive(private val quota: QuotaGuard) {
+class FirebaseLive(private val quota: QuotaGuard, private val timings: android.content.SharedPreferences) {
     private val db by lazy {
         if (app.khairiyat.BuildConfig.DEBUG) FirebaseFirestore.setLoggingEnabled(true)
         FirebaseFirestore.getInstance()
@@ -191,8 +191,6 @@ class FirebaseLive(private val quota: QuotaGuard) {
     // ---- Asking (your phone) ---------------------------------------------------------------
 
     fun channel(familyId: () -> String?): LiveChannel = object : LiveChannel {
-        /** When this phone last started a session. shortcut: in memory, so after a restart the rules may refuse one and it asks by text. */
-        @Volatile private var lastStart = 0L
 
         override suspend fun requestLive(person: Person): String {
             val fid = familyId() ?: throw LiveUnavailableException("Not linked")
@@ -200,7 +198,7 @@ class FirebaseLive(private val quota: QuotaGuard) {
             if (!quota.canSpend(Plugin.LIVE_SYNC, AskCoordinator.LIVE_SESSION_COST)) throw QuotaExceededException(Plugin.LIVE_SYNC)
             // The rules allow one new session a minute per phone; don't ask them for a second.
             val t = System.currentTimeMillis()
-            if (t - lastStart < 60_000) throw TooSoonException()
+            if (t - timings.getLong("lastLiveStart", 0L) in 0 until 60_000) throw TooSoonException()
             val ref = family(fid).collection("sessions").document()
             val me = uid()
             guard {
@@ -214,7 +212,7 @@ class FirebaseLive(private val quota: QuotaGuard) {
                     ))
                     .commit()
             }
-            lastStart = t
+            timings.edit().putLong("lastLiveStart", t).apply()
             // Book the whole session against the shared count up front.
             addSharedUsage(AskCoordinator.LIVE_SESSION_COST)
             return ref.id

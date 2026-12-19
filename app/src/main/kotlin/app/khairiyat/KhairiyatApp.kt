@@ -86,15 +86,20 @@ class AppGraph(private val app: Application) {
     /** Live or texts, right now. Every screen and service reads this; nobody has to switch by hand. */
     val mode = ModeController(quota, plan, linked, connectivity.online, scope, now)
 
-    val firebase: FirebaseLive? = if (BuildConfig.HAS_FIREBASE) FirebaseLive(quota) else null
+    /** Small timings that must survive a restart: the help time and the last live start. */
+    private val timings = app.getSharedPreferences("timings", android.content.Context.MODE_PRIVATE)
+
+    val firebase: FirebaseLive? = if (BuildConfig.HAS_FIREBASE) FirebaseLive(quota, timings) else null
 
     private val liveChannel: LiveChannel = firebase?.channel { settings.flow.value.familyId } ?: NoLive
     val naming = PlaceNaming(mode, quota, GoogleStreetNames(app, BuildConfig.MAPS_API_KEY).takeIf { BuildConfig.MAPS_API_KEY.isNotBlank() })
 
     val asker = AskCoordinator(mode, quota, liveChannel, texts, now)
 
-    /** When "Come and get me" was last sent from this phone. shortcut: lost if the app restarts, persist it if that matters. */
-    @Volatile var helpAt: java.time.Instant? = null
+    /** When "Come and get me" was last sent from this phone. Kept across restarts. */
+    var helpAt: java.time.Instant?
+        get() = timings.getLong("helpAt", 0L).takeIf { it > 0 }?.let(java.time.Instant::ofEpochMilli)
+        set(v) { timings.edit().putLong("helpAt", v?.toEpochMilli() ?: 0L).apply() }
 
     suspend fun responderSettings(): ResponderSettings {
         val s = settings.current()
