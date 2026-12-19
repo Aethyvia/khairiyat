@@ -35,6 +35,8 @@ data class Accessibility(
     val holdToPress: Int = 1,       // 0 off, 1 = 1 sec, 2 = 2 sec
     val vibrate: Boolean = true,
     val simpleHome: Boolean = false,
+    /** Family asking or a help alert takes the phone off silent and Do Not Disturb. */
+    val ringOnSilent: Boolean = true,
 )
 
 data class AppSettings(
@@ -121,7 +123,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             })
             val a = s.access
             put("access", JSONObject().put("size", a.textSize).put("contrast", a.highContrast).put("bold", a.bold)
-                .put("listen", a.listenButton).put("say", a.sayAlerts).put("flash", a.flash)
+                .put("listen", a.listenButton).put("say", a.sayAlerts).put("flash", a.flash).put("ring", a.ringOnSilent)
                 .put("hold", a.holdToPress).put("vibrate", a.vibrate).put("simple", a.simpleHome))
         }.toString()
 
@@ -167,7 +169,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 access = if (a == null) Accessibility() else Accessibility(
                     a.optInt("size", 2), a.optBoolean("contrast"), a.optBoolean("bold", true), a.optBoolean("listen", true),
                     a.optBoolean("say", true), a.optBoolean("flash"), a.optInt("hold", 1), a.optBoolean("vibrate", true),
-                    a.optBoolean("simple"),
+                    a.optBoolean("simple"), a.optBoolean("ring", true),
                 ),
             )
         }

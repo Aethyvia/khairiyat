@@ -1,5 +1,6 @@
 package app.khairiyat.ui.screens
 
+import app.khairiyat.notify.Ringer
 import app.khairiyat.data.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -213,6 +214,12 @@ fun AccessScreen(nav: NavController) {
         ToggleRow(stringResource(R.string.listen_button), stringResource(R.string.listen_button_sub), a.listenButton, { set { it.copy(listenButton = !it.listenButton) } })
         ToggleRow(stringResource(R.string.say_alerts), stringResource(R.string.say_alerts_sub), a.sayAlerts, { set { it.copy(sayAlerts = !it.sayAlerts) } })
         ToggleRow(stringResource(R.string.flash), stringResource(R.string.flash_sub), a.flash, { set { it.copy(flash = !it.flash) } })
+        val ctx = LocalContext.current
+        ToggleRow(stringResource(R.string.perm_ring), stringResource(R.string.perm_ring_why), a.ringOnSilent, {
+            set { it.copy(ringOnSilent = !it.ringOnSilent) }
+            // Turning it on needs Do Not Disturb access; send them to Android's page if it isn't given yet.
+            if (!a.ringOnSilent && !Ringer.allowed(ctx)) runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+        })
         Text(stringResource(R.string.touch), style = K.t.h2, color = K.c.navy)
         Card {
             Text(stringResource(R.string.hold_to_press), style = K.t.title, color = K.c.navy)
