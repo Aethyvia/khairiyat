@@ -151,7 +151,7 @@
     <string name="switched_error">The live map couldn\'t connect, so this asked by text.</string>
     <string name="switched_too_soon">You started the live map a moment ago, so this asked by text. It\'s ready again in a minute.</string>
     <string name="texts_only_button">Use texts only (free forever)</string>
-    <string name="limit_why">Why? Khairiyat is free. Its live map runs on a free Google service that every family using the app shares, so there\'s a daily allowance. It comes back by itself within a day.</string>
+    <string name="limit_why">Why? This is the free community version of Khairiyat, so limits apply. Its live map shares one free daily allowance with every family using the app. It comes back by itself within a day. Supporting the project helps make the app better, raise the limits and add paid extras.</string>
     <string name="live_left">लाइव, %1$d मिनट बाकी</string>
     <string name="on_the_map">On the map</string>
     <string name="updated_ago">Updated %1$d seconds ago</string>
@@ -266,7 +266,7 @@
     <string name="live_chosen_off">You chose texts only. Nothing goes over the internet.</string>
     <string name="live_not_linked">Link the phones once to use the live map. Texts work already.</string>
     <string name="live_offline">No internet on this phone right now. Asking by text.</string>
-    <string name="allowance_explain">Khairiyat is free. Its live map runs on a free Google service that every family using the app shares, so there\'s a daily allowance. If it\'s used up, the live map pauses and comes back by itself within a day. No card is needed, so nothing can be charged.</string>
+    <string name="allowance_explain">This is the free community version of Khairiyat, so limits apply. Its live map shares one free daily allowance with every family using the app. If it\'s used up, the live map pauses and comes back by itself within a day. No card is needed, so nothing can be charged. Supporting the project helps make the app better, raise the limits and add paid extras.</string>
     <string name="texts_always_work">Texts always keep working, so your family can still find you.</string>
     <string name="names_paused">Street names are paused until next month. Replies use your saved places and a compass direction.</string>
     <string name="use_live_map">Use the live map</string>

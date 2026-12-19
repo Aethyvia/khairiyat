@@ -151,7 +151,7 @@
     <string name="switched_error">Live naqsha jur nahi saka, is liye message se poocha.</string>
     <string name="switched_too_soon">Aap ne abhi live naqsha khola tha, is liye message se poocha. Ek minute mein ye phir tayyar hoga.</string>
     <string name="texts_only_button">Sirf messages istemal karein (hamesha muft)</string>
-    <string name="limit_why">Kyun? Khairiyat muft hai. Is ka live naqsha Google ki ek muft service par chalta hai jo app istemal karne wale sab gharane mil kar istemal karte hain, is liye rozana ki had hai. Ye ek din ke andar khud wapas aa jata hai.</string>
+    <string name="limit_why">Kyun? Ye Khairiyat ka muft community version hai, is liye hadein hain. Is ka live naqsha app istemal karne wale sab gharanon ke saath ek muft rozana had baant-ta hai. Ye ek din ke andar khud wapas aa jata hai. Project ki madad se app behtar hogi, hadein barhengi aur nayi paid sahuliyat aayengi.</string>
     <string name="live_left">Live, %1$d minute baqi</string>
     <string name="on_the_map">Naqshe par</string>
     <string name="updated_ago">%1$d second pehle taaza</string>
@@ -266,7 +266,7 @@
     <string name="live_chosen_off">Aap ne sirf messages chune. Kuch bhi internet par nahi jata.</string>
     <string name="live_not_linked">Live naqshe ke liye phone ek baar jorein. Messages abhi se chalte hain.</string>
     <string name="live_offline">Is phone par abhi internet nahi. Message se poochenge.</string>
-    <string name="allowance_explain">Khairiyat muft hai. Is ka live naqsha Google ki ek muft service par chalta hai jo sab gharane mil kar istemal karte hain, is liye rozana ki had hai. Had khatam ho to live naqsha ruk jata hai aur ek din ke andar khud wapas aa jata hai. Card ki zaroorat nahi, is liye koi paise nahi kat sakte.</string>
+    <string name="allowance_explain">Ye Khairiyat ka muft community version hai, is liye hadein hain. Is ka live naqsha sab gharanon ke saath ek muft rozana had baant-ta hai. Had khatam ho to live naqsha ruk jata hai aur ek din ke andar khud wapas aa jata hai. Card ki zaroorat nahi, is liye koi paise nahi kat sakte. Project ki madad se app behtar hogi, hadein barhengi aur nayi paid sahuliyat aayengi.</string>
     <string name="texts_always_work">Messages hamesha chalte rehte hain, is liye ghar wale phir bhi aap ko dhoond sakte hain.</string>
     <string name="names_paused">Galiyon ke naam agle mahine tak ruke hain. Jawab mein mehfooz jagahein aur simt aayegi.</string>
     <string name="use_live_map">Live naqsha istemal karein</string>
