@@ -30,7 +30,7 @@
     <string name="sent">Bhej diya</string>
     <string name="sending">Bhej rahe hain</string>
     <string name="delivered">Mil gaya</string>
-    <string name="not_sent">Nahi gaya: SMS balance?</string>
+    <string name="not_sent">Nahi gaya. Signal dekhein</string>
     <string name="off">Band</string>
     <string name="one_sec">1 sec</string>
     <string name="two_sec">2 sec</string>
@@ -283,6 +283,15 @@
     <string name="n_many_title">%1$s ne is ghante 3 baar se zyada poocha</string>
     <string name="n_many_text">Agar yeh theek nahi to sharing rok sakte hain.</string>
     <string name="n_coming_text">%1$s ne aap ki madad ki pukar dekhi.</string>
+    <string name="n_answered">%1$s ne jawab diya</string>
+    <string name="open_maps">Naqshe mein kholein</string>
+    <string name="to_x">%1$s ko</string>
+    <string name="sending_now">Bhej rahe hain…</string>
+    <string name="delivered_to">%1$s ke phone par pahunch gaya</string>
+    <string name="try_again">Dobara koshish karein</string>
+    <string name="in_messages">Yeh aap ki Messages app mein bhi hai.</string>
+    <string name="tab_find">Ghar wale dhoondein</string>
+    <string name="tab_share">Meri sharing</string>
     <string name="n_reached">%1$s %2$s pahunch gaye</string>
     <string name="n_low_battery">%1$s ki battery kam hai (%2$d%%)</string>
     <string name="follow_x">%1$s ko 30 minute dekhte rahein</string>

@@ -30,7 +30,7 @@
     <string name="sent">بھیج دیا</string>
     <string name="sending">بھیج رہے ہیں</string>
     <string name="delivered">مل گیا</string>
-    <string name="not_sent">نہیں گیا: ایس ایم ایس بیلنس؟</string>
+    <string name="not_sent">نہیں گیا۔ سگنل دیکھیں</string>
     <string name="off">بند</string>
     <string name="one_sec">1 سیکنڈ</string>
     <string name="two_sec">2 سیکنڈ</string>
@@ -283,6 +283,15 @@
     <string name="n_many_title">%1$s نے اس گھنٹے 3 بار سے زیادہ پوچھا</string>
     <string name="n_many_text">اگر یہ ٹھیک نہیں تو شیئرنگ روک سکتے ہیں۔</string>
     <string name="n_coming_text">%1$s نے آپ کی مدد کی پکار دیکھی۔</string>
+    <string name="n_answered">%1$s نے جواب دیا</string>
+    <string name="open_maps">نقشے میں کھولیں</string>
+    <string name="to_x">%1$s کو</string>
+    <string name="sending_now">بھیج رہے ہیں…</string>
+    <string name="delivered_to">%1$s کے فون پر پہنچ گیا</string>
+    <string name="try_again">دوبارہ کوشش کریں</string>
+    <string name="in_messages">یہ آپ کی میسجز ایپ میں بھی ہے۔</string>
+    <string name="tab_find">گھر والے ڈھونڈیں</string>
+    <string name="tab_share">میری شیئرنگ</string>
     <string name="n_reached">%1$s %2$s پہنچ گئے</string>
     <string name="n_low_battery">%1$s کی بیٹری کم ہے (%2$d%%)</string>
     <string name="follow_x">%1$s کو 30 منٹ دیکھتے رہیں</string>

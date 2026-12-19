@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -394,6 +395,29 @@ fun PinBubble(name: String, modifier: Modifier = Modifier, bg: Color = K.c.yello
         if (!pointUp) Canvas(Modifier.size(18.dp, 12.dp)) {
             val p = Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }
             drawPath(p, Color(0xFF1B2260))
+        }
+    }
+}
+
+/**
+ * For a phone that both finds and shares: the two homes side by side, always at the top.
+ * [paused] puts a pause mark on My sharing, so you see your own state without switching.
+ */
+@Composable
+fun SideTabs(sharing: Boolean, paused: Boolean, onSwitch: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(K.c.paleYellow).padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf(false, true).forEach { tabSharing ->
+            val on = tabSharing == sharing
+            Row(
+                Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(if (on) K.c.navy else Color.Transparent)
+                    .clickable(enabled = !on, onClick = onSwitch).semantics { selected = on }.padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val fg = if (on) K.c.white else K.c.navy
+                Icon(if (!tabSharing) KIcons.Send else if (paused) KIcons.Pause else KIcons.Heart, null, tint = fg, modifier = Modifier.size(22.dp))
+                Text(stringResource(if (tabSharing) R.string.tab_share else R.string.tab_find), style = K.t.title, color = fg)
+            }
         }
     }
 }

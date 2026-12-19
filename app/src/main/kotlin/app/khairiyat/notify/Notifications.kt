@@ -159,6 +159,21 @@ object Notifications {
         say(c, text)
     }
 
+    /** Your phone: their answer came. Opens the app on them; Open in Maps goes straight to the pin. */
+    fun answered(c: Context, who: Person, reply: SmsProtocol.Reply) {
+        val title = c.getString(R.string.n_answered, who.name)
+        val detail = listOfNotNull(reply.placeName, reply.timeText, reply.batteryPct?.let { c.getString(R.string.battery_x, it) }).joinToString(" · ")
+        // One per person, updated in place, so updates by text don't stack up or buzz each minute.
+        val n = base(c, CH_ALERTS, title, detail).setOnlyAlertOnce(true).setContentIntent(open(c, "home", 80))
+        reply.at?.let { at ->
+            val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${at.lat},${at.lng}?q=${at.lat},${at.lng}(${Uri.encode(who.name)})"))
+            n.addAction(0, c.getString(R.string.open_maps), PendingIntent.getActivity(c, 81 + who.id.hashCode() % 1000, geo,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+        n.addAction(0, c.getString(R.string.call), dial(c, who.phone, 82))
+        post(c, 600 + who.id.hashCode() % 1000, n.build())
+    }
+
     /** Arrived, low battery: only told when something changes. */
     fun update(c: Context, who: Person, reply: SmsProtocol.Reply) {
         val text = when (reply.kind) {

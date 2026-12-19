@@ -30,7 +30,7 @@
     <string name="sent">Sent</string>
     <string name="sending">Sending</string>
     <string name="delivered">Got it</string>
-    <string name="not_sent">Not sent: no SMS balance?</string>
+    <string name="not_sent">Not sent. Check your signal</string>
     <string name="off">Off</string>
     <string name="one_sec">1 sec</string>
     <string name="two_sec">2 sec</string>
@@ -283,6 +283,15 @@
     <string name="n_many_title">%1$s asked more than 3 times this hour</string>
     <string name="n_many_text">If that\'s not okay, you can pause sharing.</string>
     <string name="n_coming_text">%1$s saw your call for help.</string>
+    <string name="n_answered">%1$s answered</string>
+    <string name="open_maps">Open in Maps</string>
+    <string name="to_x">To %1$s</string>
+    <string name="sending_now">Sending…</string>
+    <string name="delivered_to">Delivered to %1$s\'s phone</string>
+    <string name="try_again">Try again</string>
+    <string name="in_messages">It\'s also in your Messages app.</string>
+    <string name="tab_find">Find family</string>
+    <string name="tab_share">My sharing</string>
     <string name="n_reached">%1$s reached %2$s</string>
     <string name="n_low_battery">%1$s\'s battery is low (%2$d%%)</string>
     <string name="follow_x">Follow %1$s for 30 min</string>

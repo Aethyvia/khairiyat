@@ -42,9 +42,20 @@ class SmsProtocolTest {
             assertEquals(20f, r.accuracyM)
         }
         assertEquals(
-            "Khairiyat: At Nani's house\n9:03 pm\nBattery 64%\nmaps.google.com/?q=31.52041,74.35172#20m",
+            "Khairiyat: At Nani's house\n9:03 pm\nBattery 64%\nhttps://maps.google.com/?q=31.52041,74.35172#20m",
             SmsProtocol.here(ReplyLanguage.ENGLISH, "Nani's house", "9:03 pm", 64, nani, 20f),
         )
+        // Full and short links both read, with nothing of the link left in the place name.
+        for (link in listOf("https://maps.google.com/?q=", "http://www.maps.google.com/?q=", "maps.google.com/?q=")) {
+            val r = SmsProtocol.parse("Khairiyat: At Home\n9:03 pm\n${link}31.52041,74.35172#20m")!!
+            assertEquals(link, "Home", r.placeName)
+            assertEquals(link, nani, r.at)
+        }
+        // Every language still fits: English and Roman Urdu in one text, Urdu in two.
+        for (lang in ReplyLanguage.entries) {
+            val body = SmsProtocol.here(lang, "Nani ke ghar", "9:03 pm", 64, nani, 20f)
+            assertTrue("$lang: ${body.length}", body.length <= if (lang.latin) 160 else 134)
+        }
     }
 
     @Test

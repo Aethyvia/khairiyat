@@ -106,8 +106,10 @@ class AppGraph(private val app: Application) {
             }
             if (reply.kind != SmsProtocol.Kind.COMING && reply.kind != SmsProtocol.Kind.MISTAKE) {
                 inbox.record(LastHeard(person.id, reply.kind, reply.placeName, reply.at, reply.accuracyM, reply.batteryPct, t, reply.backAt))
-                if (reply.kind == SmsProtocol.Kind.REACHED || reply.kind == SmsProtocol.Kind.LOW_BATTERY) {
-                    Notifications.update(app, person, reply)
+                when (reply.kind) {
+                    SmsProtocol.Kind.REACHED, SmsProtocol.Kind.LOW_BATTERY -> Notifications.update(app, person, reply)
+                    SmsProtocol.Kind.HERE, SmsProtocol.Kind.LAST_KNOWN -> Notifications.answered(app, person, reply)
+                    else -> Unit
                 }
                 Widgets.refresh(app)
             }

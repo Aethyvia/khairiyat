@@ -55,6 +55,7 @@ import app.khairiyat.service.MumActions
 import app.khairiyat.sms.Delivery
 import app.khairiyat.ui.components.Avatar
 import app.khairiyat.ui.components.BigButton
+import app.khairiyat.ui.components.SideTabs
 import app.khairiyat.ui.components.Card
 import app.khairiyat.ui.components.ChoiceCard
 import app.khairiyat.ui.components.KScreen
@@ -108,6 +109,9 @@ fun MumHome(nav: NavController) {
             Logo(); Spacer(Modifier.weight(1f))
             Pill(stringResource(R.string.settings), KIcons.Sliders, { nav.navigate("settings") }, bg = K.c.white)
         }
+        if (s.role == Role.BOTH) SideTabs(sharing = true, paused = paused != null) {
+            nav.navigate("home") { popUpTo("mum_home") { inclusive = true }; launchSingleTop = true }
+        }
         var locationOn by remember { mutableStateOf(true) }
         LaunchedEffect(Unit) { while (true) { locationOn = LocationSwitch.isOn(ctx); delay(2000) } }
         if (!locationOn) Card(bg = K.c.crimson) {
@@ -144,7 +148,6 @@ fun MumHome(nav: NavController) {
         if (!s.access.simpleHome) {
             BigButton(stringResource(if (paused != null) R.string.resume_sharing else R.string.pause_sharing), KIcons.Pause,
                 { nav.navigate("pause") }, bg = K.c.white, fg = K.c.navy, holdable = true)
-            if (s.role == Role.BOTH) Pill(stringResource(R.string.find_family), KIcons.Send, { nav.navigate("home") }, bg = K.c.paleYellow)
         }
     }
 }

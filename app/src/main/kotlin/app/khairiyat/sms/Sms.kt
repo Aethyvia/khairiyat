@@ -78,6 +78,9 @@ class SmsSender(private val context: Context, private val simId: () -> Int) {
         }.onFailure { onStatus(tag, Delivery.FAILED) }
     }
 
+    /** Clears a tag before it is reused, so a new ask never shows the last one's "Delivered". */
+    fun forget(tag: String) { _status.value = _status.value - tag }
+
     internal fun onStatus(tag: String, s: Delivery) {
         val old = _status.value[tag]
         if (old == Delivery.DELIVERED || (old == Delivery.FAILED && s != Delivery.DELIVERED)) return

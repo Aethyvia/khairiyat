@@ -16,14 +16,15 @@ import java.util.Locale
  *   Follow:   "Khairiyat: Location? Live 30 min"  the same answer, then silent updates for 30 minutes (see [Follow])
  *             "... Live 30 min by text"  the same, with updates as normal texts (silent ones don't get through)
  *   Stop:     "Khairiyat: Stop"  ends following, when silent texts don't get through
- *   Reply:    "Khairiyat: At Nani's house\n9:03 pm\nBattery 64%\nmaps.google.com/?q=31.52041,74.35172#20m"
+ *   Reply:    "Khairiyat: At Nani's house\n9:03 pm\nBattery 64%\nhttps://maps.google.com/?q=31.52041,74.35172#20m"
  *             (the #20m is how close the reading is; Google Maps ignores it)
  *
  * The words come from [Phrasebook]. A phone reads replies in every language, whatever its own setting,
  * so Mum can reply in Urdu to a son whose phone is set to English.
  */
 object SmsProtocol {
-    private const val LINK = "maps.google.com/?q="
+    // Written in full so every messaging app makes it a tappable link (and a preview card where it can).
+    private const val LINK = "https://maps.google.com/?q="
 
     private val PREFIXES = Phrasebook.all.values.map { it.prefix }.distinct().joinToString("|") { Regex.escape(it) }
     private val REQUEST: Regex = run {
@@ -31,7 +32,7 @@ object SmsProtocol {
         Regex("""^\s*(?:(?:$PREFIXES)\s*)?($words)\s*[?؟]?(\s+live(?:\s+30\s*min)?(\s+(?:by\s+text|sms))?)?\s*[?.!؟]*\s*$""", RegexOption.IGNORE_CASE)
     }
     private val STOP = Regex("""^\s*(?:(?:$PREFIXES)\s*)?stop\s*[.!]*\s*$""", RegexOption.IGNORE_CASE)
-    private val COORDS = Regex("""maps\.google\.com/\?q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:(?:#|\s*\()(\d+)m\)?)?""")
+    private val COORDS = Regex("""(?:https?://)?(?:www\.)?maps\.google\.com/\?q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:(?:#|\s*\()(\d+)m\)?)?""")
     private val BATTERY = Regex("""(\d{1,3})\s*%""")
     private val TIME = Regex("""(\d{1,2}:\d{2}\s?(?:am|pm))""", RegexOption.IGNORE_CASE)
     private val TIME_FMT = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)

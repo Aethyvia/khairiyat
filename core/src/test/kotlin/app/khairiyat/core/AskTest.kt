@@ -210,7 +210,7 @@ class AskTest {
         assertEquals(TextDecision.Ignore, tr.onText(noor.phone, "Where are you going?"))
         assertTrue(tr.onText(noor.phone, "Location") is TextDecision.Reply)
         val ok = tr.onText("03003334444", "kahan") as TextDecision.Reply
-        assertEquals("Khairiyat: 9:00 pm\nBattery 64%\nmaps.google.com/?q=31.52041,74.35172#15m", ok.body)
+        assertEquals("Khairiyat: 9:00 pm\nBattery 64%\nhttps://maps.google.com/?q=31.52041,74.35172#15m", ok.body)
         assertTrue(!ok.follow)
         assertTrue((tr.onText(noor.phone, "Khairiyat: Location? Live 30 min") as TextDecision.Reply).follow)
         assertEquals(TextDecision.Stop(noor), tr.onText(noor.phone, "Khairiyat: Stop"))

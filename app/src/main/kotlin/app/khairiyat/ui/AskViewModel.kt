@@ -53,6 +53,7 @@ class AskViewModel(app: Application) : AndroidViewModel(app) {
         val id = person.id
         jobs[id]?.cancel()
         namedAt.remove(id)
+        g.smsSender.forget("ask:$id")
         _all.update { it + (id to AskUi(person, follow)) }
         jobs[id] = viewModelScope.launch {
             // Your own position, for distance and direction. Kept fresh while following (driving to them).

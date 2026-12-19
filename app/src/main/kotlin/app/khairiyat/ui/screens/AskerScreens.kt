@@ -24,6 +24,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import app.khairiyat.sms.Delivery
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +65,7 @@ import app.khairiyat.ui.components.Note
 import app.khairiyat.ui.components.Pill
 import app.khairiyat.ui.components.Radar
 import app.khairiyat.ui.components.Step
+import app.khairiyat.ui.components.SideTabs
 import app.khairiyat.ui.components.TopBar
 import app.khairiyat.ui.theme.K
 import app.khairiyat.ui.theme.KIcons
@@ -85,15 +90,22 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
     var me by remember { mutableStateOf<LatLng?>(null) }
     LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
     val asks by vm.all.collectAsStateWithLifecycle()
+    val tabs = @Composable {
+        if (s.role.shares) SideTabs(sharing = false, paused = s.pausedUntil?.isAfter(Instant.now()) == true) {
+            nav.navigate("mum_home") { popUpTo("home") { inclusive = true }; launchSingleTop = true }
+        }
+    }
     // Which person the screen is about; the name buttons at the top switch it.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val first = s.finds.firstOrNull { it.id == picked } ?: s.finds.firstOrNull()
+    // Until one is picked: whoever answered last, so opening from their answer lands on them.
+    val first = s.finds.firstOrNull { it.id == picked } ?: s.finds.maxByOrNull { heard[it.id]?.time ?: Instant.MIN }
     if (first == null) {
         KScreen {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Logo(); Box(Modifier.weight(1f))
                 Pill(stringResource(R.string.settings), KIcons.Sliders, { nav.navigate("settings") }, bg = K.c.paleYellow)
             }
+            tabs()
             Text(stringResource(R.string.add_first), style = K.t.h1, color = K.c.navy)
             BigButton(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") })
         }
@@ -105,6 +117,7 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
             Logo(); Box(Modifier.weight(1f))
             Pill(stringResource(R.string.settings), KIcons.Sliders, { nav.navigate("settings") }, bg = K.c.paleYellow)
         }
+        tabs()
         // Scrolls sideways, so a big family never pushes the buttons off screen.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             s.finds.forEach { p ->
@@ -134,7 +147,6 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
         BigButton(if (left != null) stringResource(R.string.live_left, left.toInt()) else stringResource(R.string.follow_x, first.name),
             KIcons.Directions, { nav.navigate("follow/${first.id}") },
             bg = if (live != null) K.c.navy else K.c.white, fg = if (live != null) K.c.white else K.c.navy, holdable = false)
-        if (s.role.shares) Pill(stringResource(R.string.my_sharing), KIcons.Heart, { nav.navigate("mum_home") }, bg = K.c.white)
     }
 }
 
@@ -208,39 +220,74 @@ fun AskFlow(nav: NavController, personId: String, vm: AskViewModel, follow: Bool
     }
     val u = ui ?: return
     when (u.phase) {
-        Phase.ASKING -> AskingScreen(nav, u)
+        Phase.ASKING -> AskingScreen(nav, u, vm)
         Phase.LIVE -> LiveScreen(nav, u, vm)
-        Phase.HERE, Phase.LIVE_ENDED -> if (u.fix != null) ReplyScreen(nav, u, vm) else AskingScreen(nav, u)
+        Phase.HERE, Phase.LIVE_ENDED -> if (u.fix != null) ReplyScreen(nav, u, vm) else AskingScreen(nav, u, vm)
         Phase.LAST_KNOWN -> if (u.fix != null) ReplyScreen(nav, u, vm) else NoPlaceScreen(nav, u, vm)
         Phase.PAUSED -> PausedScreen(nav, u)
         Phase.NO_REPLY -> NoReplyScreen(nav, u, vm)
     }
 }
 
-/** 2.2 Asking: the text is out, waiting for the reply. */
+/** 2.2 Asking: the text as it went out, its real status, then the wait for the reply. */
 @Composable
-private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi) {
+private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskViewModel) {
     val ctx = LocalContext.current
-    val s by ctx.graph.settings.flow.collectAsStateWithLifecycle()
-    val sent = Notifications.time(ctx, u.startedAt)
-    val title = SmsProtocol.requestText(s.replyLanguage).substringAfter(' ')
+    val g = ctx.graph
+    val s by g.settings.flow.collectAsStateWithLifecycle()
+    val statuses by g.smsSender.status.collectAsStateWithLifecycle()
+    val status = statuses["ask:${u.person.id}"] ?: Delivery.SENDING
+    val out = status == Delivery.SENT || status == Delivery.DELIVERED
+    // A buzz the moment the phone has actually sent it: the "it went" feeling.
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(out) { if (out) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+    val text = SmsProtocol.requestText(s.replyLanguage, u.follow)
     KScreen {
-        TopBar({ nav.popBackStack() }, title)
-        Card(bg = K.c.navy) {
-            Text(title, style = K.t.h1, color = K.c.yellow)
-            Text(stringResource(R.string.sent_at, sent), style = K.t.small, color = K.c.white)
-        }
+        TopBar({ nav.popBackStack() }, stringResource(R.string.to_x, u.person.name))
         Card {
-            Step("1", stringResource(R.string.text_sent), stringResource(R.string.no_internet_needed), true, false)
-            Step("2", stringResource(R.string.checking, u.person.name), stringResource(R.string.can_take_minute), false, true)
-            Step("3", stringResource(if (u.follow) R.string.updates_30 else R.string.answer_comes),
-                stringResource(if (u.follow) R.string.updates_silent else R.string.as_normal_text), false, false)
+            Text(stringResource(R.string.to_x, u.person.name), style = K.t.small, color = K.c.muted)
+            // The text itself, as a sent message bubble.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                Text(text, style = K.t.title, color = K.c.navy, modifier = Modifier
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp))
+                    .background(if (status == Delivery.FAILED) K.c.lilac else K.c.yellow).padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                when (status) {
+                    Delivery.SENDING -> {
+                        CircularProgressIndicator(Modifier.size(18.dp), color = K.c.navy, strokeWidth = 2.dp)
+                        Text(stringResource(R.string.sending_now), style = K.t.small, color = K.c.navy)
+                    }
+                    Delivery.SENT -> {
+                        Icon(KIcons.Check, null, tint = K.c.navy, modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.sent_at, Notifications.time(ctx, u.startedAt)), style = K.t.small, color = K.c.navy)
+                    }
+                    Delivery.DELIVERED -> {
+                        Icon(KIcons.Check, null, tint = K.c.navy, modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.delivered_to, u.person.name), style = K.t.small, color = K.c.navy)
+                    }
+                    Delivery.FAILED -> {
+                        Icon(KIcons.Warning, null, tint = K.c.crimson, modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.not_sent), style = K.t.small, color = K.c.crimson)
+                    }
+                }
+            }
+            if (out) Text(stringResource(R.string.in_messages), style = K.t.small, color = K.c.muted)
         }
-        Note(stringResource(R.string.waiting_note), KIcons.Clock, bg = K.c.white)
+        if (status == Delivery.FAILED) {
+            BigButton(stringResource(R.string.try_again), KIcons.Send, { vm.ask(u.person, u.follow) }, holdable = false)
+        } else {
+            Card {
+                Step("1", stringResource(R.string.text_sent), stringResource(R.string.no_internet_needed), out, !out)
+                Step("2", stringResource(R.string.checking, u.person.name), stringResource(R.string.can_take_minute), false, out)
+                Step("3", stringResource(if (u.follow) R.string.updates_30 else R.string.answer_comes),
+                    stringResource(if (u.follow) R.string.updates_silent else R.string.as_normal_text), false, false)
+            }
+            Note(stringResource(R.string.waiting_note), KIcons.Clock, bg = K.c.white)
+        }
     }
 }
 
-/** 2.3 (follow) Where they are now, every minute for 30 minutes. No map here: Google Maps opens with one tap. */
 @Composable
 private fun LiveScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskViewModel) {
     val ctx = LocalContext.current
