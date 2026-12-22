@@ -30,3 +30,6 @@ secrets.properties
 # Python cache
 __pycache__/
 *.pyc
+
+# Ad and Play demo videos (large, kept locally)
+videos/
