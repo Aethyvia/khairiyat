@@ -1,6 +1,7 @@
 package app.khairiyat.service
 
 import android.content.Context
+import android.os.PowerManager
 import app.khairiyat.core.model.Fix
 import app.khairiyat.core.model.Person
 import app.khairiyat.core.respond.FollowSharer
@@ -8,17 +9,13 @@ import app.khairiyat.core.sms.Follow
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.graph
 import app.khairiyat.notify.Notifications
-import app.khairiyat.sms.Delivery
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 
 /**
  * On Mum's phone: someone asked to follow her, so for 30 minutes her position goes to them
- * as silent texts. If their network drops silent texts, the rest go as normal ones.
+ * as normal texts.
  */
 object Following {
     private val sessions = mutableMapOf<String, Job>()
@@ -33,29 +30,23 @@ object Following {
         val endsAt = g.now().plus(length)
         Notifications.beingWatched(c, to, length)
         sessions[to.id] = g.scope.launch {
-            var silent: Boolean? = if (plain) false else null // unknown until the first update is delivered or not
-            var n = 0
             fun paused() = g.settings.flow.value.pausedUntil?.isAfter(g.now()) == true
+            // Keeps the phone awake while followed: asleep, the minute waits and the place lookup stall and texts go out late.
+            val awake = c.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "khairiyat:follow")
+                .apply { acquire(length.plusMinutes(2).toMillis()) } // the timeout frees it even if something goes wrong
             try {
-                FollowSharer(g.location, g.now).run({ endsAt }, { to.id in stopped || paused() }) { fix ->
-                    if (silent == false) return@run sendText(c, to, fix)
-                    val tag = "follow:${to.id}:${n++}"
-                    g.smsSender.sendFollow(to.phone, Follow.Update(fix.at, fix.accuracyM, fix.batteryPct, fix.time, endsAt), tag)
-                    if (silent == null) launch {
-                        val got = withTimeoutOrNull(90_000) {
-                            g.smsSender.status.first { it[tag] == Delivery.DELIVERED || it[tag] == Delivery.FAILED }[tag]
-                        }
-                        silent = got == Delivery.DELIVERED
-                        if (silent == false) sendText(c, to, fix)
-                    }
-                }
+                // Every update is a normal text, so it shows in Messages on both phones.
+                FollowSharer(g.location, g.now).run({ endsAt }, { to.id in stopped || paused() }) { fix -> sendText(c, to, fix) }
                 when {
                     to.id in stopped -> Unit
-                    paused() -> g.smsSender.sendFollow(to.phone, Follow.End, "followend:${to.id}")
+                    // Paused while followed: the normal "Not sharing right now, back at ..." text.
+                    paused() -> g.smsSender.send(to.phone, g.textResponder.answer(g.responderSettings(), g.settings.current().languageFor(to)), tag = "reply:${to.id}")
                     // Location switched off while followed: say so in a normal text, so they call.
                     !g.location.enabled() -> g.smsSender.send(to.phone, g.textResponder.answer(g.responderSettings(), g.settings.current().languageFor(to)), tag = "reply:${to.id}")
                 }
             } finally {
+                if (awake.isHeld) awake.release()
                 Notifications.watchEnded(c, to)
                 synchronized(this@Following) { if (sessions[to.id] == coroutineContext[Job]) sessions.remove(to.id) }
             }

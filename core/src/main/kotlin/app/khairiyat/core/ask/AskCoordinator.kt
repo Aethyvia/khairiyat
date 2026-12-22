@@ -70,7 +70,8 @@ class AskCoordinator(
     private val timings: AskTimings = AskTimings(),
 ) {
     fun ask(person: Person, follow: Boolean = false): Flow<AskEvent> = channelFlow {
-        var plain = person.silentTexts == false
+        // Updates always come as normal texts, so they show in Messages too.
+        var plain = true
         send(AskEvent.Asking(now(), follow))
         // Listen before sending, so a quick reply is not missed.
         val reply = async(start = CoroutineStart.UNDISPATCHED) {

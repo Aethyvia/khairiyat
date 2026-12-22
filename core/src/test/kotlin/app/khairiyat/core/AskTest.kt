@@ -42,7 +42,7 @@ class AskTest {
 
     private fun TestScope.clock(): () -> Instant = { start.plusMillis(testScheduler.currentTime) }
 
-    /** Mum's phone, answering the way the real one does. [updates]: silent follow texts sent after the reply. */
+    /** Mum's phone, answering the way the real one does. [updates]: follow updates sent after the reply, as normal texts. */
     private inner class FakeTexts(
         private val scope: TestScope,
         private val reply: String? = SmsProtocol.here(ReplyLanguage.ENGLISH, "Nani's house", "9:03 pm", 64, mumPos, 20f),
@@ -54,10 +54,10 @@ class AskTest {
         val silent = MutableSharedFlow<Follow.Msg>(extraBufferCapacity = 64)
         override suspend fun sendRequest(person: Person, follow: Boolean, plain: Boolean) {
             sent += SmsProtocol.requestText(follow = follow, plain = plain)
-            if (plain) return
+            if (sent.size > 1) return // only the first request is answered
             scope.launch {
                 if (reply != null) { delay(20_000); inbox.emit(reply) }
-                updates.forEach { (at, m) -> delay(at); silent.emit(m) }
+                updates.forEach { (at, m) -> delay(at); if (m is Follow.Update) inbox.emit(SmsProtocol.here(ReplyLanguage.ENGLISH, null, "9:05 pm", m.batteryPct, m.at, m.accuracyM)) }
             }
             scope.launch { textUpdates.forEach { (at, t) -> delay(at); inbox.emit(t) } }
         }
@@ -92,12 +92,12 @@ class AskTest {
         assertEquals(AskEvent.Paused("10:03 pm"), events.last())
     }
 
-    /** Following: the reply, then each silent update, until the 30 minutes are up. No stop is sent at the end. */
+    /** Following: the reply, then each update, until the 30 minutes are up. No stop is sent at the end. */
     @Test
     fun followShowsEachUpdateUntilTheEnd() = runTest {
         val texts = FakeTexts(this, updates = (1L..3).map { 60_000L to update(it) })
         val events = AskCoordinator(texts, clock()).ask(mum, follow = true).toList()
-        assertEquals(listOf("Khairiyat: Location? Live 30 min"), texts.sent)
+        assertEquals(listOf("Khairiyat: Location? Live 30 min by text"), texts.sent)
         val live = events.filterIsInstance<AskEvent.Live>()
         assertEquals(4, live.size) // the reply's position, then 3 updates
         assertEquals(update(3).at, live.last().fix.at)
@@ -108,7 +108,7 @@ class AskTest {
     fun leavingEarlyTellsTheirPhoneToStop() = runTest {
         val texts = FakeTexts(this, updates = (1L..20).map { 60_000L to update(it) })
         AskCoordinator(texts, clock()).ask(mum, follow = true).take(4).toList()
-        assertEquals(listOf("Khairiyat: Location? Live 30 min", "Khairiyat: Stop (silent)"), texts.sent)
+        assertEquals(listOf("Khairiyat: Location? Live 30 min by text", "Khairiyat: Stop"), texts.sent)
     }
 
     /** "Stop following" cancels the screen's job: the stop must still go out. */
@@ -119,29 +119,16 @@ class AskTest {
         testScheduler.advanceTimeBy(150_000)
         job.cancel()
         testScheduler.runCurrent()
-        assertEquals(listOf("Khairiyat: Location? Live 30 min", "Khairiyat: Stop (silent)"), texts.sent)
+        assertEquals(listOf("Khairiyat: Location? Live 30 min by text", "Khairiyat: Stop"), texts.sent)
     }
 
-    /** Their network drops silent texts, so updates come as normal texts: still shown as live. */
+    /** A normal "At ..." text during following is shown as live. */
     @Test
     fun updatesByNormalTextStillCount() = runTest {
         val later = SmsProtocol.here(ReplyLanguage.ENGLISH, null, "9:05 pm", 63, LatLng(31.53, 74.36), 15f)
         val texts = FakeTexts(this, textUpdates = listOf(140_000L to later))
         val events = AskCoordinator(texts, clock()).ask(mum, follow = true).take(5).toList()
         assertEquals(LatLng(31.53, 74.36), events.filterIsInstance<AskEvent.Live>().last().fix.at)
-    }
-
-    /** Silent texts never arrive (some networks): after 3 minutes it asks again for normal texts, and says so. */
-    @Test
-    fun silentFailureAsksForNormalTexts() = runTest {
-        val texts = FakeTexts(this)
-        val events = AskCoordinator(texts, clock()).ask(mum, follow = true).take(4).toList()
-        assertEquals(AskEvent.SilentFailed, events.last())
-        assertEquals(listOf("Khairiyat: Location? Live 30 min", "Khairiyat: Location? Live 30 min by text", "Khairiyat: Stop"), texts.sent) // stop: left early
-        // Next time it asks for normal texts straight away.
-        val again = FakeTexts(this)
-        AskCoordinator(again, clock()).ask(mum.copy(silentTexts = false), follow = true).take(3).toList()
-        assertEquals("Khairiyat: Location? Live 30 min by text", again.sent.first())
     }
 
     @Test
