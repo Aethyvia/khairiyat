@@ -48,4 +48,4 @@ Uses your text messages: a message package is needed. Normal SMS charges from yo
 **Contact email:** help@aethyvia.com
 **Privacy policy:** https://aethyvia.github.io/khairiyat/privacy.html
 
-**Graphics:** `store/icon-512.png` (icon) and `store/feature-graphic-1024x500.png` (feature graphic). Phone screenshots: `store/screenshots/01-welcome.png` to `08-accessibility.png` (Welcome, Mum's home, Find my family, Asking, the reply, Following, Pause, Accessibility).
+**Graphics:** `store/icon-512.png` (icon) and `store/feature-graphic-1024x500.png` (feature graphic). Phone screenshots: the 8 in `store/screenshots/`, in file order (Welcome, Find family, The answer, Following, Mum's home, Widgets, Pause, Accessibility).
