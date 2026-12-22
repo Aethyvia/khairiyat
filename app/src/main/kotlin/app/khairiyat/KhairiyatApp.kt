@@ -1,6 +1,5 @@
 package app.khairiyat
 
-import app.khairiyat.billing.Support
 import android.app.Application
 import android.content.Context
 import app.khairiyat.core.ask.AskCoordinator
@@ -57,7 +56,6 @@ class AppGraph(private val app: Application) {
     /** Requests go out in this phone's own language, so the answer comes back in it. */
     val texts = AndroidTextChannel(smsSender, inbox) { settings.flow.value.replyLanguage }
 
-    val support by lazy { Support(app) }
 
     val naming = PlaceNaming(AndroidPlaceNamer(app))
 

@@ -96,7 +96,6 @@ fun SettingsScreen(nav: NavController) {
             NavRow(stringResource(R.string.is_it_working), null, { nav.navigate("check") }, KIcons.Check)
         }
         NavRow(stringResource(R.string.reply_text_sim), LangChoice.replyLabel(s.replyLanguage, stringResource(R.string.english_letters)), { nav.navigate("reply_text") }, KIcons.Sms)
-        if (SHOW_SUPPORT) NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
         NavRow(stringResource(R.string.privacy_policy), null, { nav.navigate("privacy") }, KIcons.Check)
     }
 }
@@ -241,39 +240,3 @@ fun ReplyTextScreen(nav: NavController) {
 }
 
 
-/** Gifts are hidden until the Play payments profile and products exist; set to true to bring back Settings → Support. */
-const val SHOW_SUPPORT = false
-
-/** Support Khairiyat: one-time gifts through Google Play. Nothing is unlocked. */
-@Composable
-fun SupportScreen(nav: NavController) {
-    val ctx = LocalContext.current
-    val support = ctx.graph.support
-    val state by support.state.collectAsStateWithLifecycle()
-    val thanks by support.thanks.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { support.load() }
-    val title = stringResource(R.string.support_title)
-    KScreen {
-        TopBar({ nav.popBackStack() }, title)
-        Text(title, style = K.t.h1, color = K.c.navy)
-        Text(stringResource(R.string.support_explain), style = K.t.body1, color = K.c.navy)
-        Card {
-            Text(stringResource(R.string.next_title), style = K.t.h2, color = K.c.navy)
-            listOf(R.string.next_map, R.string.next_online, R.string.next_help).forEach {
-                Text("• " + stringResource(it), style = K.t.body1, color = K.c.navy)
-            }
-        }
-        if (thanks) Note(stringResource(R.string.support_thanks), KIcons.Heart)
-        when (val st = state) {
-            app.khairiyat.billing.Support.State.Loading -> {}
-            app.khairiyat.billing.Support.State.Unavailable -> Note(stringResource(R.string.support_unavailable), KIcons.Warning, bg = K.c.white)
-            is app.khairiyat.billing.Support.State.Ready -> st.options.forEach { o ->
-                NavRow(o.name, o.oneTimePurchaseOfferDetails?.formattedPrice, {
-                    var c = ctx
-                    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
-                    (c as? android.app.Activity)?.let { support.thanked(); support.give(it, o) }
-                }, KIcons.Heart)
-            }
-        }
-    }
-}
