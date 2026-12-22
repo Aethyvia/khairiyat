@@ -98,9 +98,17 @@ class MainActivity : AppCompatActivity() {
 fun AppNav(deepLink: String?, consumed: () -> Unit) {
     val nav = rememberNavController()
     val ask: AskViewModel = viewModel()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(deepLink) {
-        // Opening from a notification or widget skips the opening screen.
-        if (deepLink != null) { runCatching { nav.navigate(deepLink) { popUpTo("launch") { inclusive = true } } }; consumed() }
+        // Opening from a notification or widget skips the opening screen. Home goes underneath, so Back lands there.
+        if (deepLink != null) {
+            val home = if (ctx.graph.settings.current().role == app.khairiyat.data.Role.FIND) "home" else "mum_home"
+            runCatching {
+                nav.navigate(home) { popUpTo(nav.graph.id) { inclusive = true } }
+                if (deepLink != home) nav.navigate(deepLink)
+            }
+            consumed()
+        }
     }
     NavHost(nav, startDestination = "launch") {
         // 1. Setup
