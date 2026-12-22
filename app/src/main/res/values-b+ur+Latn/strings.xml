@@ -303,12 +303,10 @@
     <string name="texts_cost_note">Jawab is phone se aam message hote hain. Dekhe jane par 30 minute tak har minute ek chhota message jata hai. Message package chahiye.</string>
     <string name="privacy_policy">Raazdari ki policy</string>
     <string name="w_answer">Khairiyat: taaza jawab</string>
-    <string name="w_compass">Khairiyat: qutb numa ke sath jawab</string>
     <string name="w_person">Khairiyat: ek shakhs se poochein</string>
     <string name="widgets">Widgets</string>
     <string name="widgets_sub">App khole baghair home screen par Khairiyat.</string>
     <string name="w_answer_sub">Jis ne aakhir mein jawab diya, dobara poochein aur naqshe ke sath.</string>
-    <string name="w_compass_sub">Yehi, kitni door aur kis taraf ke sath.</string>
     <string name="w_person_sub">Ek shakhs ke liye ek chhota khana. Aap chunein kaun.</string>
     <string name="w_mum_sub">Main pahunch gayi aur mujhe lene aao, rokne ke sath.</string>
     <string name="add_home">Home screen par lagayein</string>

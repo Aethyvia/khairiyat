@@ -303,12 +303,10 @@
     <string name="texts_cost_note">جواب اس فون سے عام پیغام ہوتے ہیں۔ دیکھے جانے پر 30 منٹ تک ہر منٹ ایک چھوٹا پیغام جاتا ہے۔ میسج پیکج چاہیے۔</string>
     <string name="privacy_policy">رازداری کی پالیسی</string>
     <string name="w_answer">خیریت: تازہ جواب</string>
-    <string name="w_compass">خیریت: قطب نما کے ساتھ جواب</string>
     <string name="w_person">خیریت: ایک شخص سے پوچھیں</string>
     <string name="widgets">ویجٹ</string>
     <string name="widgets_sub">ایپ کھولے بغیر ہوم اسکرین پر خیریت۔</string>
     <string name="w_answer_sub">جس نے آخر میں جواب دیا، دوبارہ پوچھیں اور نقشے کے ساتھ۔</string>
-    <string name="w_compass_sub">یہی، کتنی دور اور کس طرف کے ساتھ۔</string>
     <string name="w_person_sub">ایک شخص کے لیے ایک چھوٹا خانہ۔ آپ چنیں کون۔</string>
     <string name="w_mum_sub">میں پہنچ گئی اور مجھے لینے آؤ، روکنے کے ساتھ۔</string>
     <string name="add_home">ہوم اسکرین پر لگائیں</string>

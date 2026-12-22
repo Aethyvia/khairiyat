@@ -303,12 +303,10 @@
     <string name="texts_cost_note">Answers are normal texts from this phone. Being followed sends one short text a minute, for up to 30 minutes. A message package is needed.</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="w_answer">Khairiyat: latest answer</string>
-    <string name="w_compass">Khairiyat: answer with compass</string>
     <string name="w_person">Khairiyat: ask one person</string>
     <string name="widgets">Widgets</string>
     <string name="widgets_sub">Khairiyat on your home screen, without opening the app.</string>
     <string name="w_answer_sub">Whoever answered last, with Ask again and Open in Maps.</string>
-    <string name="w_compass_sub">The same, with how far and which way.</string>
     <string name="w_person_sub">One small tile for one person. You choose who.</string>
     <string name="w_mum_sub">I\'ve reached and Come and get me, with Pause.</string>
     <string name="add_home">Add to home screen</string>

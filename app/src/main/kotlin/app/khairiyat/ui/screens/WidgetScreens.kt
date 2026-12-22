@@ -31,7 +31,6 @@ import app.khairiyat.ui.components.TopBar
 import app.khairiyat.ui.theme.K
 import app.khairiyat.ui.theme.KIcons
 import app.khairiyat.widget.AskerWidget
-import app.khairiyat.widget.CompassWidget
 import app.khairiyat.widget.MumWidget
 import app.khairiyat.widget.PersonWidget
 
@@ -57,7 +56,6 @@ fun WidgetsScreen(nav: NavController) {
         if (s.role.asks) {
             WidgetCard(R.string.w_person, R.string.w_person_sub) { nav.navigate("widget_pick") }
             WidgetCard(R.string.w_answer, R.string.w_answer_sub) { pin(ctx, AskerWidget::class.java) }
-            WidgetCard(R.string.w_compass, R.string.w_compass_sub) { pin(ctx, CompassWidget::class.java) }
         }
         if (s.role.shares) WidgetCard(R.string.widget_mum, R.string.w_mum_sub) { pin(ctx, MumWidget::class.java) }
     }

@@ -94,10 +94,6 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_you" />
         </receiver>
-        <receiver android:name=".widget.CompassWidget" android:exported="false" android:label="@string/w_compass">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compass" />
-        </receiver>
         <receiver android:name=".widget.PersonWidget" android:exported="false" android:label="@string/w_person">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_person" />

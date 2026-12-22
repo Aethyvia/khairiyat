@@ -6,32 +6,22 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.DashPathEffect
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
 import android.net.Uri
 import android.text.format.DateUtils
 import android.view.View
 import android.widget.RemoteViews
 import app.khairiyat.MainActivity
 import app.khairiyat.R
-import app.khairiyat.core.geo.Geo
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.Person
 import app.khairiyat.data.LastHeard
 import app.khairiyat.graph
 import app.khairiyat.notify.ActionReceiver
 import app.khairiyat.notify.Notifications
-import kotlinx.coroutines.launch
 import java.time.Instant
-import kotlin.math.cos
-import kotlin.math.sin
 
 object Widgets {
-    private val all = listOf(MumWidget::class.java, AskerWidget::class.java, CompassWidget::class.java, PersonWidget::class.java)
+    private val all = listOf(MumWidget::class.java, AskerWidget::class.java, PersonWidget::class.java)
 
     fun refresh(c: Context) {
         val m = AppWidgetManager.getInstance(c)
@@ -127,62 +117,6 @@ class AskerWidget : AppWidgetProvider() {
 }
 
 /** The latest answer with a compass picture: how far and which way from this phone's last known place. */
-class CompassWidget : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        val (p, heard) = Widgets.latest(c)
-        val done = goAsync()
-        c.graph.scope.launch {
-            try {
-                val me = runCatching { c.graph.location.lastKnown() }.getOrNull()?.at
-                val them = heard?.at
-                ids.forEach { id ->
-                    val v = Widgets.answerCard(c, R.layout.widget_compass, p, heard)
-                    if (me != null && them != null && p != null) {
-                        v.setImageViewBitmap(R.id.w_compass, compass(me, them, p.name))
-                        v.setTextViewText(R.id.w_dist, Geo.relative(me, them))
-                    } else {
-                        v.setImageViewResource(R.id.w_compass, R.drawable.widget_face)
-                        v.setTextViewText(R.id.w_dist, "")
-                    }
-                    m.updateAppWidget(id, v)
-                }
-            } finally {
-                done.finish()
-            }
-        }
-    }
-
-    /** North is up. A picture redrawn on each answer; it doesn't turn with the phone. */
-    private fun compass(me: LatLng, them: LatLng, name: String): Bitmap {
-        val s = 300f
-        val b = Bitmap.createBitmap(s.toInt(), s.toInt(), Bitmap.Config.ARGB_8888)
-        val cv = Canvas(b)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        fun fill(color: Long) = p.apply { style = Paint.Style.FILL; this.color = color.toInt(); pathEffect = null }
-        cv.drawRoundRect(RectF(0f, 0f, s, s), 34f, 34f, fill(0xFFCBD6FB))
-        val cx = s / 2; val cy = s / 2 + 8
-        listOf(128f to 0xFFD6DFFCL, 90f to 0xFFE1E8FDL, 50f to 0xFFFFFFFFL).forEach { (r, col) -> cv.drawCircle(cx, cy, r, fill(col)) }
-        p.textAlign = Paint.Align.CENTER; p.typeface = Typeface.DEFAULT_BOLD
-        cv.drawText("N", cx, 30f, fill(0xFF1B2260).apply { textSize = 24f })
-        val a = Math.toRadians(Geo.bearingDeg(me, them))
-        val far = Geo.distanceM(me, them) >= 30
-        val tx = cx + (if (far) 100f else 0f) * sin(a).toFloat()
-        val ty = cy - (if (far) 100f else 0f) * cos(a).toFloat()
-        p.apply { style = Paint.Style.STROKE; strokeWidth = 5f; color = 0xFF1B2260.toInt(); strokeCap = Paint.Cap.ROUND; pathEffect = DashPathEffect(floatArrayOf(10f, 10f), 0f) }
-        cv.drawLine(cx, cy, tx, ty, p)
-        cv.drawCircle(cx, cy, 13f, fill(0xFFFFFFFF)); cv.drawCircle(cx, cy, 9f, fill(0xFF2F6BFF))
-        cv.drawCircle(tx, ty, 14f, fill(0xFF1B2260)); cv.drawCircle(tx, ty, 9f, fill(0xFFFFC629))
-        // Their name in a yellow tag above (or below, near the top edge) their dot.
-        fill(0xFF1B2260).textSize = 22f
-        val w = p.measureText(name).coerceAtMost(150f) + 24
-        val ly = if (ty < 70) ty + 26 else ty - 52
-        val lx = tx.coerceIn(w / 2 + 4, s - w / 2 - 4)
-        cv.drawRoundRect(RectF(lx - w / 2, ly, lx + w / 2, ly + 32), 12f, 12f, fill(0xFFFFC629))
-        cv.drawText(name.take(12), lx, ly + 23, fill(0xFF1B2260).apply { textSize = 22f })
-        return b
-    }
-}
-
 /** A small tile that asks one person. The person is picked when it's added, and can be changed by holding it. */
 class PersonWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
