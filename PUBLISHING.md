@@ -104,7 +104,7 @@ The easiest way is through Play itself: upload the release to **Internal testing
 
 Send me anything that fails (a screenshot and what you did), and I'll fix it.
 
-Store screenshots are ready in `store/screenshots/` (taken on the emulator). Swap any for real-phone ones if you like.
+Store screenshots are ready in `store/screenshots/`: 8 designed frames (headline plus the app screen in a phone). To change a headline or screen, edit `store/frames/frame.html` and run `tools/store_frames.sh`.
 
 ---
 

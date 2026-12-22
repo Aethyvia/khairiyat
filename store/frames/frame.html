@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Play Store screenshot frames. Render: tools/store_frames.sh -->
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Baloo;src:url(../../app/src/main/res/font/baloo_extrabold.ttf)}
+@font-face{font-family:Figtree;src:url(../../app/src/main/res/font/figtree_semibold.ttf)}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;font-family:Figtree,sans-serif;background:var(--bg);color:var(--ink)}
+header{height:490px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+h1{font:84px/1.02 Baloo,sans-serif;margin:0 70px;text-align:center;letter-spacing:-1px;text-wrap:balance}
+p{font-size:40px;line-height:1.3;margin:28px 90px 0;text-align:center;opacity:.85;text-wrap:balance}
+.phone{position:absolute;top:512px;left:172px;width:700px;height:1556px;flex:none;border-radius:84px;background:#0d1033;padding:18px;box-shadow:0 40px 90px rgba(0,0,0,.28)}
+.cards{flex:1;justify-content:center;margin-bottom:40px;display:flex;flex-direction:column;gap:22px;align-items:center}
+.cards b{font-size:34px;color:var(--ink);opacity:.9;margin-top:24px}
+.card{width:940px;border-radius:52px;background-repeat:no-repeat;box-shadow:0 30px 70px rgba(0,0,0,.3)}
+.screen{width:100%;height:100%;border-radius:68px;background-repeat:no-repeat;background-size:100% auto;background-color:#d6dcf6}
+</style></head>
+<body>
+<header><h1 id="h"></h1><p id="s"></p></header>
+<div class="phone"><div class="screen" id="img"></div></div>
+<script>
+// [background, ink, headline, subline, screenshot, crop from top in source px (120 hides the status bar), optional cut-out cards [label, image, x, y, w, h] instead of a phone]
+const F={
+ 1:['#FFC629','#1B2160','Know they\u2019re okay, with one text.','Tap once. Their phone answers on its own.','03-asker-home',120],
+ 2:['#1B2160','#FFC629','See where they are, in one tap.','How far, which way, and their battery. Opens in Google Maps.','05-reply',120],
+ 3:['#FFC629','#1B2160','Nothing for Mum to learn.','Her phone answers by itself. No internet needed.','02-mum-home',120],
+ 4:['#D6DCF8','#1B2160','On your way to pick them up?','Follow for 30 minutes. Updates about once a minute.','06-following',120],
+ 5:['#1B2160','#FFC629','Right on your home screen.','Ask again, open Maps, or call for help without opening the app.','09-widgets',120],
+ 6:['#C8205A','#FFFFFF','Help in one press.','\u201cCome and get me\u201d alerts the family, with where they are.',null,0,
+    [['On Mum\u2019s phone','09-widgets',56,1286,968,518],['On yours, straight away','11-help',48,626,984,441]]],
+ 7:['#FFC629','#1B2160','Their choice, always.','They choose who can ask, and can pause at any time.','07-pause',120],
+ 8:['#D6DCF8','#1B2160','Easy for every age.','Big text, a Listen button, and English or \u0627\u0631\u062f\u0648.','08-accessibility',120],
+}[location.search.slice(1)];
+document.body.style.setProperty('--bg',F[0]);document.body.style.setProperty('--ink',F[1]);
+document.getElementById('h').textContent=F[2];document.getElementById('s').textContent=F[3];
+if(F[6]){document.querySelector('.phone').outerHTML='<div class="cards"></div>';
+ const c=document.querySelector('.cards');
+ for(const [label,src,x,y,w,h] of F[6]){const k=940/w;
+  c.insertAdjacentHTML('beforeend',`<b>${label}</b><div class="card" style="height:${h*k}px;background-image:url(../../docs/img/${src}.png);background-size:${1080*k}px auto;background-position:${-x*k}px ${-y*k}px"></div>`)}
+}else{const im=document.getElementById('img');im.style.backgroundImage=`url(../../docs/img/${F[4]}.png)`;
+im.style.backgroundPosition=`0 ${-F[5]*664/1080}px`;}
+</script>
+</body></html>
