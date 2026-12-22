@@ -27,7 +27,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // Raise versionCode by 1 for every upload to Play; versionName is what people see.
-        versionCode = 3
+        versionCode = 4
         versionName = "1.0.0"
     }
 
