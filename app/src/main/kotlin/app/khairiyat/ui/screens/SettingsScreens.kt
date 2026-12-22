@@ -96,7 +96,7 @@ fun SettingsScreen(nav: NavController) {
             NavRow(stringResource(R.string.is_it_working), null, { nav.navigate("check") }, KIcons.Check)
         }
         NavRow(stringResource(R.string.reply_text_sim), LangChoice.replyLabel(s.replyLanguage, stringResource(R.string.english_letters)), { nav.navigate("reply_text") }, KIcons.Sms)
-        NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
+        if (SHOW_SUPPORT) NavRow(stringResource(R.string.support_title), stringResource(R.string.support_sub), { nav.navigate("support") }, KIcons.Heart)
         NavRow(stringResource(R.string.privacy_policy), null, { nav.navigate("privacy") }, KIcons.Check)
     }
 }
@@ -240,6 +240,9 @@ fun ReplyTextScreen(nav: NavController) {
     }
 }
 
+
+/** Gifts are hidden until the Play payments profile and products exist; set to true to bring back Settings → Support. */
+const val SHOW_SUPPORT = false
 
 /** Support Khairiyat: one-time gifts through Google Play. Nothing is unlocked. */
 @Composable

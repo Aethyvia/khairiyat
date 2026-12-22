@@ -134,6 +134,8 @@ Review of the SMS and location declarations can take from a few days to a few we
 
 The app offers three one-time gifts. Nothing is unlocked; they are consumable, so people can give again.
 
+**Hidden for now.** Settings → Support is switched off (`SHOW_SUPPORT = false` in `SettingsScreens.kt`). When you're ready: do the steps below, set it to `true`, raise `versionCode`, rebuild and upload, and change the content rating answer "purchase digital goods" to Yes.
+
 1. **Setup → Payments profile:** create or link one (needed to sell anything, even with a free app).
 2. **Upload a build first:** Play only allows in-app products once a build containing the billing library has been uploaded (internal testing is enough).
 3. **Monetize → Products → One-time products:** create these ids exactly, each **Active**:
