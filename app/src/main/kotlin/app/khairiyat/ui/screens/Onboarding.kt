@@ -155,6 +155,14 @@ data class LangChoice(
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
         }
 
+        /**
+         * The language the screens are really in. Android keeps its own per-app language (and a phone set to Urdu shows
+         * Urdu), so the saved setting can disagree; trusting it made a tap on the shown-as-other language do nothing.
+         */
+        fun shown(ctx: android.content.Context): String = ctx.resources.configuration.locales[0].let {
+            if (it.language == "ur" && it.script == "Latn") "ur-Latn" else it.language
+        }
+
         /** "اردو, English letters" rather than a separate "Roman Urdu". */
         fun replyLabel(r: ReplyLanguage, lettersWord: String) = forReply(r).let { if (r == it.latinReply) "${it.name}, $lettersWord" else it.name }
     }
@@ -166,7 +174,8 @@ fun LanguageScreen(nav: NavController, inSettings: Boolean = false) {
     val g = LocalContext.current.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val current = LangChoice.of(s.language)
+    val shownTag = LangChoice.shown(LocalContext.current)
+    val current = LangChoice.of(shownTag)
     // English letters is its own switch on the Settings screen.
     fun apply(c: LangChoice) {
         if (c != current) scope.launch { LangChoice.set(g.settings, c, false) }

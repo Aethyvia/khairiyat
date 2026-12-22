@@ -75,10 +75,11 @@ fun SettingsScreen(nav: NavController) {
             { nav.navigate("role_edit") }, KIcons.Heart)
         NavRow(stringResource(R.string.widgets), null, { nav.navigate("widgets") }, KIcons.Pin)
         NavRow(stringResource(R.string.accessibility), stringResource(R.string.access_summary), { nav.navigate("access") }, KIcons.TextSize)
-        val lang = LangChoice.of(s.language)
+        val shownTag = LangChoice.shown(LocalContext.current)
+        val lang = LangChoice.of(shownTag)
         NavRow(stringResource(R.string.language), lang.name, { nav.navigate("language_edit") }, KIcons.Globe)
         if (lang.latinTag != null) {
-            val letters = s.language == lang.latinTag
+            val letters = shownTag == lang.latinTag
             ToggleRow(stringResource(R.string.english_letters), stringResource(R.string.english_letters_all), letters, {
                 scope.launch { LangChoice.set(g.settings, lang, !letters) }
             })
