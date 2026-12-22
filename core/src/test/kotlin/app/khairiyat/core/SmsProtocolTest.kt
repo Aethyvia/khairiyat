@@ -127,4 +127,9 @@ class SmsProtocolTest {
             assertTrue(lang.name, none.locationOff)
         }
     }
+
+    @Test fun placeStartsWithCapital() {
+        val r = SmsProtocol.parse(SmsProtocol.here(ReplyLanguage.ENGLISH, "the clinic", "10:24 pm", 58, LatLng(31.5, 74.3), 20f))!!
+        assertEquals("The clinic", r.placeName)
+    }
 }

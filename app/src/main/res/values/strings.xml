@@ -331,4 +331,8 @@
     <string name="map">Map</string>
     <string name="said_aloud">Said out loud</string>
     <string name="just_now">Just now</string>
+    <string name="perm_location_why_share">Khairiyat uses your location even when the app is closed or not in use, so the family you choose get an answer when they ask, and help can find you.</string>
+    <string name="mins_ago">%1$d min ago</string>
+    <string name="hours_ago">%1$d hr ago</string>
+    <string name="days_ago">%1$d days ago</string>
 </resources>

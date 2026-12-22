@@ -355,8 +355,10 @@ fun PermsScreen(nav: NavController) {
         PermRow(stringResource(R.string.perm_texts), stringResource(if (s.role.shares) R.string.perm_texts_why_share else R.string.perm_texts_why_find), textsOk) {
             multi.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS, Manifest.permission.READ_PHONE_STATE, Manifest.permission.CALL_PHONE))
         }
-        PermRow(stringResource(if (s.role.shares) R.string.perm_location_always else R.string.perm_location), stringResource(
-            if (!fineOk) R.string.perm_location_why else R.string.perm_location_settings), fineOk && (bgOk || !s.role.shares)) {
+        // Play's prominent disclosure: say plainly, before the prompt, that location is used while the app is closed.
+        val locWhy = if (s.role.shares) stringResource(R.string.perm_location_why_share) + if (fineOk) "\n" + stringResource(R.string.perm_location_settings) else ""
+            else stringResource(if (!fineOk) R.string.perm_location_why else R.string.perm_location_settings)
+        PermRow(stringResource(if (s.role.shares) R.string.perm_location_always else R.string.perm_location), locWhy, fineOk && (bgOk || !s.role.shares)) {
             if (!fineOk) multi.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             else single.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         }

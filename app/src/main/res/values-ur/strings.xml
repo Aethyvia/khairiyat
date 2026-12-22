@@ -331,4 +331,8 @@
     <string name="map">نقشہ</string>
     <string name="said_aloud">بول کر سنایا</string>
     <string name="just_now">ابھی ابھی</string>
+    <string name="perm_location_why_share">خیریت آپ کا مقام اس وقت بھی استعمال کرتی ہے جب ایپ بند ہو یا استعمال میں نہ ہو، تاکہ آپ کے چنے ہوئے گھر والے پوچھیں تو جواب ملے، اور مدد آپ تک پہنچ سکے۔</string>
+    <string name="mins_ago">%1$d منٹ پہلے</string>
+    <string name="hours_ago">%1$d گھنٹے پہلے</string>
+    <string name="days_ago">%1$d دن پہلے</string>
 </resources>

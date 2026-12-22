@@ -206,7 +206,8 @@ object SmsProtocol {
             Kind.LOW_BATTERY -> place = sentences.drop(1).firstOrNull { !isNoise(it) }?.let(::stripAt)
             Kind.MISTAKE -> Unit
         }
-        return Reply(kind, place, times.firstOrNull(), battery, at, acc, backAt, who, body, lang,
+        // "At the clinic" reads as a heading: show "The clinic". No effect on Urdu script.
+        return Reply(kind, place?.replaceFirstChar { it.titlecase(Locale.ROOT) }, times.firstOrNull(), battery, at, acc, backAt, who, body, lang,
             locationOff = kind == Kind.LAST_KNOWN && rest.contains(p.locationOff, ignoreCase = true))
     }
 

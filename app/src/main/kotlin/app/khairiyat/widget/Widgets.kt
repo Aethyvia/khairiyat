@@ -56,16 +56,19 @@ object Widgets {
 
     /** "6 minutes ago · Battery 63%". */
     internal fun ago(c: Context, h: LastHeard): String = listOfNotNull(
-        since(c, h.time, short = false),
+        since(c, h.time),
         h.batteryPct?.let { c.getString(R.string.battery_x, it) },
     ).joinToString(" · ")
 
-    /** "Just now" rather than "0 minutes ago". */
-    internal fun since(c: Context, t: Instant, short: Boolean): String {
-        val ms = t.toEpochMilli()
-        if (System.currentTimeMillis() - ms < DateUtils.MINUTE_IN_MILLIS) return c.getString(R.string.just_now)
-        return DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
-            if (short) DateUtils.FORMAT_ABBREV_RELATIVE else 0).toString()
+    /** "Just now", "6 min ago", "2 hr ago", "3 days ago", from the app's own strings (Android's has no Roman Urdu). */
+    fun since(c: Context, t: Instant): String {
+        val m = java.time.Duration.between(t, Instant.now()).toMinutes()
+        return when {
+            m < 1 -> c.getString(R.string.just_now)
+            m < 60 -> c.getString(R.string.mins_ago, m.toInt())
+            m < 24 * 60 -> c.getString(R.string.hours_ago, (m / 60).toInt())
+            else -> c.getString(R.string.days_ago, (m / (24 * 60)).toInt())
+        }
     }
 
     /** Whoever answered last, for the two answer widgets. */
@@ -193,7 +196,7 @@ class PersonWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.w_face, p?.name?.take(1)?.uppercase() ?: "?")
             v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.pick_person))
             v.setTextViewText(R.id.w_place, heard?.let { h ->
-                listOfNotNull(h.placeName, Widgets.since(c, h.time, short = true)).joinToString(" · ")
+                listOfNotNull(h.placeName, Widgets.since(c, h.time)).joinToString(" · ")
             } ?: if (p != null) c.getString(R.string.not_asked_yet) else "")
             if (p != null) {
                 v.setOnClickPendingIntent(R.id.w_ask, Widgets.open(c, "ask/${p.id}", 2000 + id))

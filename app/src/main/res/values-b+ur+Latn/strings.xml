@@ -331,4 +331,8 @@
     <string name="map">Naqsha</string>
     <string name="said_aloud">Bol kar sunaya</string>
     <string name="just_now">Abhi abhi</string>
+    <string name="perm_location_why_share">Khairiyat aap ka maqam us waqt bhi istemal karti hai jab app band ho ya istemal mein na ho, taake aap ke chune hue ghar wale poochein to jawab mile, aur madad aap tak pohanch sake.</string>
+    <string name="mins_ago">%1$d minute pehle</string>
+    <string name="hours_ago">%1$d ghante pehle</string>
+    <string name="days_ago">%1$d din pehle</string>
 </resources>

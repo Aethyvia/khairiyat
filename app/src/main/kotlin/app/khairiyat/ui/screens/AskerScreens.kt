@@ -54,6 +54,7 @@ import app.khairiyat.notify.Notifications
 import app.khairiyat.service.MumActions
 import app.khairiyat.ui.AskViewModel
 import app.khairiyat.ui.Phase
+import app.khairiyat.ui.components.rememberMyPosition
 import app.khairiyat.ui.components.Avatar
 import app.khairiyat.ui.components.BigButton
 import app.khairiyat.ui.components.Card
@@ -87,8 +88,7 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
     val g = LocalContext.current.graph
     val s by g.settings.flow.collectAsStateWithLifecycle()
     val heard by g.inbox.last.collectAsStateWithLifecycle()
-    var me by remember { mutableStateOf<LatLng?>(null) }
-    LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
+    val me = rememberMyPosition()
     val asks by vm.all.collectAsStateWithLifecycle()
     val tabs = @Composable {
         if (s.role.shares) SideTabs(sharing = false, paused = s.pausedUntil?.isAfter(Instant.now()) == true) {
@@ -134,12 +134,11 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
             modifier = if (h?.at != null) Modifier.clip(RoundedCornerShape(24.dp))
                 .clickable(onClickLabel = seeLabel) { nav.navigate("answer/${first.id}") } else Modifier) {
             val at = h?.at
-            Radar(first.name, if (me != null && at != null) Geo.bearingDeg(me!!, at) else null,
-                if (me != null && at != null) Geo.distanceM(me!!, at) else null, Modifier.height(300.dp))
+            Radar(first.name, if (me != null && at != null) Geo.bearingDeg(me, at) else null,
+                if (me != null && at != null) Geo.distanceM(me, at) else null, Modifier.height(300.dp))
             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Fact(KIcons.Pin, h?.placeName ?: if (at != null) stringResource(R.string.place_on_map) else stringResource(R.string.not_asked_yet),
-                    h?.let { if (Duration.between(it.time, Instant.now()).seconds < 60) stringResource(R.string.updated_now)
-                        else DateUtils.getRelativeTimeSpanString(it.time.toEpochMilli()).toString() } ?: "", Modifier.weight(1f))
+                    h?.let { app.khairiyat.widget.Widgets.since(LocalContext.current, it.time) } ?: "", Modifier.weight(1f))
                 h?.batteryPct?.let { Fact(KIcons.Battery, "$it%", "") }
             }
             if (h?.at != null) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -242,8 +241,7 @@ fun AnswerScreen(nav: NavController, personId: String, vm: AskViewModel) {
     val g = LocalContext.current.graph
     val person = g.person(personId) ?: run { nav.popBackStack(); return }
     val h = g.inbox.last.collectAsStateWithLifecycle().value[personId]
-    var me by remember { mutableStateOf<LatLng?>(null) }
-    LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
+    val me = rememberMyPosition()
     val at = h?.at ?: run { nav.popBackStack(); return }
     val u = app.khairiyat.ui.AskUi(person, phase = if (h.kind == SmsProtocol.Kind.LAST_KNOWN) Phase.LAST_KNOWN else Phase.HERE,
         fix = app.khairiyat.core.model.Fix(at, h.accuracyM ?: 0f, h.time, h.batteryPct), placeName = h.placeName, repliedAt = h.time, me = me)
@@ -317,7 +315,7 @@ private fun LiveScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVie
     LaunchedEffect(Unit) { while (true) { delay(1000); nowT = Instant.now() } }
     val minsLeft = u.liveEndsAt?.let { Duration.between(nowT, it).toMinutes().coerceAtLeast(0) } ?: 0
     val ago = Duration.between(fix.time, nowT).seconds.coerceAtLeast(0)
-    val me = u.me
+    val me = rememberMyPosition() ?: u.me
     Column(Modifier.fillMaxSize().background(K.c.white).verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().background(K.c.radar1)) {
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -364,7 +362,7 @@ private fun ReplyScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskVi
     val timeText = u.reply?.timeText ?: u.repliedAt?.let { Notifications.time(ctx, it) }
     val fix = u.fix ?: return
     val old = u.phase == Phase.LAST_KNOWN
-    val me = u.me
+    val me = rememberMyPosition() ?: u.me
     val (prec, precSub) = precisionText(fix.accuracyM)
     val place = u.placeName
     val title = if (old) stringResource(R.string.last_seen_at, place ?: stringResource(R.string.place_on_map))
@@ -476,8 +474,7 @@ fun HelpAlertScreen(nav: NavController, personId: String) {
     val call by g.inbox.help.collectAsStateWithLifecycle()
     val person: Person = g.person(personId) ?: run { nav.popBackStack(); return }
     val r = call?.reply
-    var me by remember { mutableStateOf<LatLng?>(null) }
-    LaunchedEffect(Unit) { me = g.location.lastKnown()?.at }
+    val me = rememberMyPosition()
     var coming by remember { mutableStateOf(false) }
     val title = stringResource(R.string.needs_you, person.name)
     KScreen(bg = K.c.crimson) {

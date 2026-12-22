@@ -343,4 +343,8 @@ S = {
 "map": ("Map", "نقشہ", "Naqsha"),
 "said_aloud": ("Said out loud", "بول کر سنایا", "Bol kar sunaya"),
 "just_now": ("Just now", "ابھی ابھی", "Abhi abhi"),
+"perm_location_why_share": ("Khairiyat uses your location even when the app is closed or not in use, so the family you choose get an answer when they ask, and help can find you.", "خیریت آپ کا مقام اس وقت بھی استعمال کرتی ہے جب ایپ بند ہو یا استعمال میں نہ ہو، تاکہ آپ کے چنے ہوئے گھر والے پوچھیں تو جواب ملے، اور مدد آپ تک پہنچ سکے۔", "Khairiyat aap ka maqam us waqt bhi istemal karti hai jab app band ho ya istemal mein na ho, taake aap ke chune hue ghar wale poochein to jawab mile, aur madad aap tak pohanch sake."),
+"mins_ago": ("%1$d min ago", "%1$d منٹ پہلے", "%1$d minute pehle"),
+"hours_ago": ("%1$d hr ago", "%1$d گھنٹے پہلے", "%1$d ghante pehle"),
+"days_ago": ("%1$d days ago", "%1$d دن پہلے", "%1$d din pehle"),
 }

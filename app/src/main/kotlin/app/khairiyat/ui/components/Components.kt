@@ -301,14 +301,17 @@ fun Step(n: String, title: String, sub: String?, done: Boolean, active: Boolean)
 /**
  * The compass from the texts-only design: no map service, worked out on the phone.
  * [bearingDeg] is where they are from you; [distanceM] how far. Null bearing: centred pin.
+ * The dial turns with the phone, so the line points the way they really are.
  * Their dot sits under their name, joined to yours by a line with the distance on it.
  */
 @Composable
 fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modifier = Modifier, ringKm: Double = 1.0) {
     val c = K.c
     val northLabel = "N"
-    val there: ((Float, Float) -> Offset)? = if (bearingDeg != null && distanceM != null) {
-        { w, h -> radarPoint(w, h, bearingDeg, distanceM, ringKm) }
+    val heading = rememberHeading()?.toDouble() ?: 0.0
+    val rel = bearingDeg?.let { it - heading }
+    val there: ((Float, Float) -> Offset)? = if (rel != null && distanceM != null) {
+        { w, h -> radarPoint(w, h, rel, distanceM, ringKm) }
     } else null
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.radar1)) {
         Canvas(Modifier.fillMaxSize()) {
@@ -318,7 +321,7 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
             drawCircle(c.radar3, r * 0.5f, center)
             drawCircle(Color.White, r * 0.25f, center)
             for (i in 0 until 16) {
-                val a = Math.toRadians(i * 22.5)
+                val a = Math.toRadians(i * 22.5 - heading)
                 val len = if (i % 4 == 0) 16f else 8f
                 val o = r * 0.92f
                 drawLine(c.muted, Offset(center.x + (o * sin(a)).toFloat(), center.y - (o * cos(a)).toFloat()),
@@ -332,14 +335,17 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
             drawCircle(c.blue, 13.dp.toPx() / 1.4f, center)
             drawCircle(Color.White, 13.dp.toPx() / 1.4f, center, style = Stroke(4f))
         }
-        Text(northLabel, style = K.t.title, color = c.navy, modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        AtPoint({ w, h -> val rr = min(w, h) / 2 * 0.8f; val a = Math.toRadians(-heading)
+            Offset(w / 2 + (rr * sin(a)).toFloat(), h / 2 - (rr * cos(a)).toFloat()) }, above = 0f) {
+            Text(northLabel, style = K.t.title, color = c.navy)
+        }
         // "You" sits on the side away from the line.
-        val lineDown = bearingDeg != null && distanceM != null && cos(Math.toRadians(bearingDeg)) < -0.3
+        val lineDown = rel != null && distanceM != null && cos(Math.toRadians(rel)) < -0.3
         Text(stringResource(R.string.you), style = K.t.small, color = c.navy,
             modifier = Modifier.align(Alignment.Center).padding(top = if (lineDown) 0.dp else 52.dp, bottom = if (lineDown) 52.dp else 0.dp))
         if (there != null && distanceM != null) {
-            // The distance halfway along the line, then the name just above their dot.
-            AtPoint({ w, h -> val p = there(w, h); Offset((w / 2 + p.x) / 2, (h / 2 + p.y) / 2) }, above = 0f) {
+            // The distance 60% of the way to them (clear of your dot), then the name just above their dot.
+            AtPoint({ w, h -> val p = there(w, h); Offset(w / 2 + (p.x - w / 2) * 0.6f, h / 2 + (p.y - h / 2) * 0.6f) }, above = 0f) {
                 Text(Geo.distanceText(distanceM), style = K.t.small, color = c.navy,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 8.dp, vertical = 2.dp))
             }
@@ -353,7 +359,7 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
 /** Where they are on the radar, in pixels. Rings at ringKm and 2 * ringKm; anything farther sits at the edge. */
 private fun radarPoint(w: Float, h: Float, bearingDeg: Double, distanceM: Double, ringKm: Double): Offset {
     val r = min(w, h) / 2
-    val frac = (distanceM / (ringKm * 1000 * 2)).coerceIn(0.4, 1.0) * 0.7 // room for the name under a southern dot
+    val frac = (distanceM / (ringKm * 1000 * 2)).coerceIn(0.8, 1.0) * 0.7 // room for the name under a southern dot
     val a = Math.toRadians(bearingDeg)
     return Offset(w / 2 + (r * frac * sin(a)).toFloat(), h / 2 - (r * frac * cos(a)).toFloat())
 }
