@@ -66,6 +66,14 @@ object Following {
         sessions.remove(from.id)?.cancel()
     }
 
+    /** "I've reached": ends every follow. Their phones end it when the Reached text arrives. */
+    @Synchronized
+    fun stopAll() {
+        stopped += sessions.keys
+        sessions.values.forEach { it.cancel() }
+        sessions.clear()
+    }
+
     private suspend fun sendText(c: Context, to: Person, fix: Fix) {
         val g = c.graph
         val s = g.settings.current()

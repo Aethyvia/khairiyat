@@ -10,7 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.withContext
@@ -89,8 +89,11 @@ class AskCoordinator(
         val updates = merge(
             texts.follow(person),
             // Updates come as normal texts when their network drops silent ones.
-            texts.replies(person).mapNotNull { r ->
-                if (r.kind == SmsProtocol.Kind.HERE) r.at?.let { Follow.Update(it, r.accuracyM ?: 50f, r.batteryPct, now(), Instant.MIN) } else null
+            texts.replies(person).transform { r ->
+                if (r.kind == SmsProtocol.Kind.HERE || r.kind == SmsProtocol.Kind.REACHED)
+                    r.at?.let { emit(Follow.Update(it, r.accuracyM ?: 50f, r.batteryPct, now(), Instant.MIN)) }
+                // "I've reached" ends the follow: they've arrived, and their phone has stopped sending.
+                if (r.kind == SmsProtocol.Kind.REACHED) emit(Follow.End)
             },
         ).produceIn(this)
 

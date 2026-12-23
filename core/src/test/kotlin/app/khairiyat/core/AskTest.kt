@@ -131,6 +131,19 @@ class AskTest {
         assertEquals(LatLng(31.53, 74.36), events.filterIsInstance<AskEvent.Live>().last().fix.at)
     }
 
+    /** "I've reached" during following: their arrival shows, and following ends at once without a Stop. */
+    @Test
+    fun reachedEndsFollowing() = runTest {
+        val home = LatLng(31.53, 74.36)
+        val reached = SmsProtocol.reached(ReplyLanguage.ENGLISH, "Home", "9:10 pm", 60, home, 15f)
+        val texts = FakeTexts(this, textUpdates = listOf(140_000L to reached))
+        val events = AskCoordinator(texts, clock()).ask(mum, follow = true).toList()
+        assertEquals(AskEvent.LiveEnded, events.last())
+        assertEquals(home, events.filterIsInstance<AskEvent.Live>().last().fix.at)
+        assertEquals(140_000L, testScheduler.currentTime)
+        assertTrue(texts.sent.none { it.startsWith(SmsProtocol.stopText()) })
+    }
+
     @Test
     fun quietPhoneEndsFollowing() = runTest {
         val texts = FakeTexts(this, updates = listOf(60_000L to update(1)))

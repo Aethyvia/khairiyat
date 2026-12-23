@@ -204,6 +204,7 @@ object MumActions {
                 val body = SmsProtocol.reached(s.languageFor(it), name, SmsProtocol.clock(fix.time, g.zone), fix.batteryPct, fix.at, fix.accuracyM)
                 g.smsSender.send(it.phone, body, tag = "reached:${it.id}")
             }
+            Following.stopAll()
         }
     }
 
