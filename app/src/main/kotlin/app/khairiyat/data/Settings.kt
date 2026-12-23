@@ -53,7 +53,6 @@ data class AppSettings(
     val matchAsker: Boolean = true,
     /** Subscription id of the SIM to text from, or -1 for the phone's default. */
     val simId: Int = -1,
-    val lowBatteryAt: Int = 10,
     val dailyCheck: Boolean = true,
     val access: Accessibility = Accessibility(),
 ) {
@@ -98,7 +97,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             put("myName", s.myName)
             put("tellOnArrive", s.tellOnArrive); put("pausedUntil", s.pausedUntil?.toEpochMilli() ?: 0L)
             put("replyLanguage", s.replyLanguage.name); put("matchAsker", s.matchAsker); put("simId", s.simId)
-            put("lowBatteryAt", s.lowBatteryAt); put("dailyCheck", s.dailyCheck)
+            put("dailyCheck", s.dailyCheck)
             put("people", JSONArray().apply {
                 s.people.forEach { p ->
                     put(JSONObject().put("id", p.id).put("name", p.name).put("phone", p.phone)
@@ -149,7 +148,6 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 replyLanguage = runCatching { ReplyLanguage.valueOf(o.getString("replyLanguage")) }.getOrDefault(d.replyLanguage),
                 matchAsker = o.optBoolean("matchAsker", true),
                 simId = o.optInt("simId", -1),
-                lowBatteryAt = o.optInt("lowBatteryAt", 10),
                 dailyCheck = o.optBoolean("dailyCheck", true),
                 access = if (a == null) Accessibility() else Accessibility(
                     a.optInt("size", 2), a.optBoolean("contrast"), a.optBoolean("bold", true), a.optBoolean("listen", true),

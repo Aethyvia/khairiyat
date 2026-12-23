@@ -59,7 +59,6 @@ import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.data.Role
 import app.khairiyat.graph
 import app.khairiyat.notify.Speaker
-import app.khairiyat.service.SharingService
 import app.khairiyat.ui.components.Avatar
 import app.khairiyat.ui.components.BigButton
 import app.khairiyat.ui.components.Card
@@ -232,7 +231,6 @@ fun RoleScreen(nav: NavController, inSettings: Boolean = false) {
                     !inSettings || (pick.shares && !was.shares) -> nav.navigate(if (pick.shares) "people" else "add_person?setup=true")
                     pick.asks && s.finds.isEmpty() -> nav.navigate("add_person?setup=true")
                     else -> {
-                        if (pick.shares) SharingService.start(ctx) else SharingService.stop(ctx)
                         nav.navigate(if (pick == Role.FIND) "home" else "mum_home") { popUpTo(0) }
                     }
                 }
@@ -480,7 +478,6 @@ fun FinishSetup(nav: NavController) {
     LaunchedEffect(Unit) {
         g.settings.update { it.copy(setupDone = true) }
         val s = g.settings.current()
-        if (s.role.shares) SharingService.start(ctx)
         nav.navigate(if (s.role == Role.FIND) "home" else "mum_home") { popUpTo(0) }
     }
     KScreen { Text("…", style = K.t.h1, color = K.c.navy) }

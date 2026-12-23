@@ -231,8 +231,6 @@
     <string name="language">Language</string>
     <string name="for_helper">For the family helper</string>
     <string name="for_helper_sub">Set once with Mum. Mum doesn\'t need these.</string>
-    <string name="low_battery_send">Send my place on low battery</string>
-    <string name="at_pct">At %1$d%%</string>
     <string name="daily_check">Daily check</string>
     <string name="daily_check_sub">Every morning, silent</string>
     <string name="is_it_working">Is it working?</string>

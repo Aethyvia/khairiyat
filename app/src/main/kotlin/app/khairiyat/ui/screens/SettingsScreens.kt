@@ -88,9 +88,6 @@ fun SettingsScreen(nav: NavController) {
         Text(stringResource(R.string.for_helper), style = K.t.h2, color = K.c.navy, modifier = Modifier.padding(top = 12.dp))
         Text(stringResource(R.string.for_helper_sub), style = K.t.small, color = K.c.navy)
         if (s.role.shares) {
-            ToggleRow(stringResource(R.string.low_battery_send), stringResource(R.string.at_pct, s.lowBatteryAt), s.lowBatteryAt > 0, {
-                scope.launch { g.settings.update { it.copy(lowBatteryAt = if (it.lowBatteryAt > 0) 0 else 10) } }
-            })
             ToggleRow(stringResource(R.string.daily_check), stringResource(R.string.daily_check_sub), s.dailyCheck, {
                 scope.launch { g.settings.update { it.copy(dailyCheck = !it.dailyCheck) } }
             })

@@ -231,8 +231,6 @@
     <string name="language">زبان</string>
     <string name="for_helper">خاندانی مددگار کے لیے</string>
     <string name="for_helper_sub">امی کے ساتھ ایک بار لگائیں۔ امی کو ان کی ضرورت نہیں۔</string>
-    <string name="low_battery_send">بیٹری کم ہونے پر مقام بھیجیں</string>
-    <string name="at_pct">%1$d%% پر</string>
     <string name="daily_check">روزانہ جانچ</string>
     <string name="daily_check_sub">ہر صبح، خاموش</string>
     <string name="is_it_working">کیا یہ چل رہا ہے؟</string>

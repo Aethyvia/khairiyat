@@ -38,6 +38,8 @@ class KhairiyatApp : Application() {
         graph = AppGraph(this)
         Notifications.createChannels(this)
         DailyCheckWorker.schedule(this)
+        // Arrival circles and widgets follow the settings; this also re-adds the circles after a restart.
+        graph.scope.launch { graph.settings.flow.collect { app.khairiyat.service.Arrivals.register(this@KhairiyatApp); Widgets.refresh(this@KhairiyatApp) } }
     }
 }
 

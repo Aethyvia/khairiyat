@@ -1,24 +1,19 @@
 package app.khairiyat.service
 
 import app.khairiyat.notify.Ringer
-import app.khairiyat.location.LocationSwitch
-import android.location.LocationManager
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.net.Uri
-import android.os.BatteryManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
-import androidx.lifecycle.lifecycleScope
 import app.khairiyat.core.respond.TextDecision
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.graph
@@ -27,97 +22,36 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.Duration
 
 /**
- * Runs all the time on the phone that is found (Mum's). It shows the "Sharing" notification
- * with I've reached and Pause, and answers text requests.
+ * Runs only while answering a text request or while someone follows her, so the "Sharing"
+ * notification shows only then. A text wakes it; it stops once the answer is out and no follow is running.
  */
 class SharingService : LifecycleService() {
-    private var lastBattery = 100
-    private val batteryReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) {
-            val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-            val limit = graph.settings.flow.value.lowBatteryAt
-            if (lastBattery > limit && level in 0..limit) MumActions.lowBattery(this@SharingService, level)
-            if (level >= 0) lastBattery = level
-        }
-    }
-
     override fun onCreate() {
         super.onCreate()
-        // Android 14+ refuses a location service started in the background (at boot, say) unless
-        // location is allowed all the time. Then just stop: the next request or app open starts it again.
         val started = runCatching {
             ServiceCompat.startForeground(
                 this, Notifications.SHARING_ID, Notifications.sharing(this, graph.settings.flow.value),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
             )
         }.isSuccess
-        if (!started) { stopSelf(); return }
-        ContextCompat.registerReceiver(this, batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
-        ContextCompat.registerReceiver(this, locationReceiver, IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
-        showLocationSwitch()
-
-        // Keep the notification and arrival circles up to date.
-        lifecycleScope.launch {
-            graph.settings.flow.collectLatest { s ->
-                Notifications.refreshSharing(this@SharingService, s)
-                app.khairiyat.widget.Widgets.refresh(this@SharingService)
-                registerGeofences()
-            }
-        }
+        if (!started) stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == ACTION_TEXT_REQUEST) {
-            val from = intent.getStringExtra(EXTRA_FROM) ?: return START_STICKY
-            val body = intent.getStringExtra(EXTRA_BODY) ?: return START_STICKY
-            // App-wide scope: the answer goes out even if this service is stopped meanwhile.
-            graph.scope.launch { answerText(applicationContext, from, body) }
+        val from = intent?.getStringExtra(EXTRA_FROM)
+        val body = intent?.getStringExtra(EXTRA_BODY)
+        if (intent?.action != ACTION_TEXT_REQUEST || from == null || body == null) { stopIfIdle(this); return START_NOT_STICKY }
+        busy.incrementAndGet()
+        // App-wide scope: the answer goes out even if this service is stopped meanwhile.
+        graph.scope.launch {
+            try { answerText(applicationContext, from, body) } finally { busy.decrementAndGet(); stopIfIdle(applicationContext) }
         }
-        return START_STICKY
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun registerGeofences() {
-        val s = graph.settings.flow.value
-        val client = LocationServices.getGeofencingClient(this)
-        val pi = PendingIntent.getBroadcast(
-            this, 7, Intent(this, GeofenceReceiver::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-        )
-        client.removeGeofences(pi)
-        if (!s.tellOnArrive || s.places.isEmpty() || !hasLocation(this)) return
-        val fences = s.places.take(90).map {
-            Geofence.Builder().setRequestId(it.id)
-                .setCircularRegion(it.center.lat, it.center.lng, it.radiusM.toFloat().coerceAtLeast(80f))
-                .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
-                .setLoiteringDelay(60_000)
-                .build()
-        }
-        runCatching {
-            client.addGeofences(
-                GeofencingRequest.Builder().setInitialTrigger(0).addGeofences(fences).build(), pi,
-            )
-        }
-    }
-
-    private val locationReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = showLocationSwitch()
-    }
-
-    private fun showLocationSwitch() = if (LocationSwitch.isOn(this)) Notifications.locationOn(this) else Notifications.locationOff(this)
-
-    override fun onDestroy() {
-        runCatching { unregisterReceiver(batteryReceiver) }
-        runCatching { unregisterReceiver(locationReceiver) }
-        Notifications.locationOn(this)
-        super.onDestroy()
+        return START_NOT_STICKY
     }
 
     companion object {
@@ -125,13 +59,11 @@ class SharingService : LifecycleService() {
         private const val EXTRA_FROM = "from"
         private const val EXTRA_BODY = "body"
 
-        fun stop(context: Context) {
-            context.stopService(Intent(context, SharingService::class.java))
-        }
+        private val busy = java.util.concurrent.atomic.AtomicInteger()
 
-        fun start(context: Context) {
-            if (!hasLocation(context)) return
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, SharingService::class.java)) }
+        /** Stops once no answer is being sent and nobody is following her. */
+        fun stopIfIdle(context: Context) {
+            if (busy.get() == 0 && !Following.active()) context.stopService(Intent(context, SharingService::class.java))
         }
 
         fun handleTextRequest(context: Context, from: String, body: String) {
@@ -171,11 +103,36 @@ class SharingService : LifecycleService() {
     }
 }
 
+/** After a restart Android forgets arrival circles: starting the app adds them back (see [Arrivals]). */
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val s = context.graph.settings.flow.value
-        if (s.setupDone && s.role.shares) SharingService.start(context)
+    override fun onReceive(context: Context, intent: Intent) = Unit
+}
+
+/** "Tell Noor when I arrive": the circles around saved places. Kept up to date by the app, no service needed. */
+object Arrivals {
+    @SuppressLint("MissingPermission")
+    fun register(c: Context) {
+        val s = c.graph.settings.flow.value
+        val client = LocationServices.getGeofencingClient(c)
+        val pi = PendingIntent.getBroadcast(
+            c, 7, Intent(c, GeofenceReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        client.removeGeofences(pi)
+        if (!s.setupDone || !s.role.shares || !s.tellOnArrive || s.places.isEmpty() || !SharingService.hasLocation(c)) return
+        val fences = s.places.take(90).map {
+            Geofence.Builder().setRequestId(it.id)
+                .setCircularRegion(it.center.lat, it.center.lng, it.radiusM.toFloat().coerceAtLeast(80f))
+                .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
+                .setLoiteringDelay(60_000)
+                .build()
+        }
+        runCatching {
+            client.addGeofences(
+                GeofencingRequest.Builder().setInitialTrigger(0).addGeofences(fences).build(), pi,
+            )
+        }
     }
 }
 
@@ -217,19 +174,6 @@ object MumActions {
         }
     }
 
-    fun lowBattery(context: Context, level: Int) {
-        val g = context.graph
-        g.scope.launch {
-            val s = g.settings.current()
-            if (!s.role.shares) return@launch
-            val fix = g.location.current(Duration.ofSeconds(20)) ?: g.location.lastKnown() ?: return@launch
-            val name = g.naming.name(fix.at, s.places)
-            s.helpers.forEach {
-                val body = SmsProtocol.lowBattery(s.languageFor(it), name, SmsProtocol.clock(fix.time, g.zone), level, fix.at, fix.accuracyM)
-                g.smsSender.send(it.phone, body, tag = "lowbat:${it.id}")
-            }
-        }
-    }
 
     /**
      * "Come and get me", after the 5-second countdown. Texts everyone first, with the best

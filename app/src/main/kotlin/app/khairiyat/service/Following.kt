@@ -49,6 +49,7 @@ object Following {
                 if (awake.isHeld) awake.release()
                 Notifications.watchEnded(c, to)
                 synchronized(this@Following) { if (sessions[to.id] == coroutineContext[Job]) sessions.remove(to.id) }
+                SharingService.stopIfIdle(c)
             }
         }
     }
@@ -65,6 +66,9 @@ object Following {
         if (sessions.containsKey(from.id)) stopped += from.id
         sessions.remove(from.id)?.cancel()
     }
+
+    @Synchronized
+    fun active() = sessions.isNotEmpty()
 
     /** "I've reached": ends every follow. Their phones end it when the Reached text arrives. */
     @Synchronized

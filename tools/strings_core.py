@@ -239,8 +239,6 @@ S = {
 "language": ("Language", "زبان", "Zabaan"),
 "for_helper": ("For the family helper", "خاندانی مددگار کے لیے", "Family madadgar ke liye"),
 "for_helper_sub": ("Set once with Mum. Mum doesn't need these.", "امی کے ساتھ ایک بار لگائیں۔ امی کو ان کی ضرورت نہیں۔", "Ammi ke saath ek baar lagayein. Ammi ko in ki zaroorat nahi."),
-"low_battery_send": ("Send my place on low battery", "بیٹری کم ہونے پر مقام بھیجیں", "Battery kam hone par maqam bhejein"),
-"at_pct": ("At %1$d%%", "%1$d%% پر", "%1$d%% par"),
 "daily_check": ("Daily check", "روزانہ جانچ", "Rozana janch"),
 "daily_check_sub": ("Every morning, silent", "ہر صبح، خاموش", "Har subah, khamosh"),
 "is_it_working": ("Is it working?", "کیا یہ چل رہا ہے؟", "Kya yeh chal raha hai?"),

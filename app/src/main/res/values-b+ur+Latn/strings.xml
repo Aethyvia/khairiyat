@@ -231,8 +231,6 @@
     <string name="language">Zabaan</string>
     <string name="for_helper">Family madadgar ke liye</string>
     <string name="for_helper_sub">Ammi ke saath ek baar lagayein. Ammi ko in ki zaroorat nahi.</string>
-    <string name="low_battery_send">Battery kam hone par maqam bhejein</string>
-    <string name="at_pct">%1$d%% par</string>
     <string name="daily_check">Rozana janch</string>
     <string name="daily_check_sub">Har subah, khamosh</string>
     <string name="is_it_working">Kya yeh chal raha hai?</string>

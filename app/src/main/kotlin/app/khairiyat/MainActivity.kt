@@ -20,7 +20,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import app.khairiyat.service.SharingService
 import app.khairiyat.ui.AskViewModel
 import app.khairiyat.ui.screens.AccessScreen
 import app.khairiyat.ui.screens.AddPersonScreen
@@ -60,8 +59,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handle(intent)
-        val s = graph.settings.flow.value
-        if (s.setupDone && s.role.shares) SharingService.start(this)
         setContent {
             val settings by graph.settings.flow.collectAsStateWithLifecycle()
             KhairiyatTheme(settings.access) { AppNav(route.value) { route.value = null } }
