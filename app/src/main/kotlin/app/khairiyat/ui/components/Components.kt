@@ -71,6 +71,7 @@ import app.khairiyat.ui.theme.KIcons
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.cos
+import kotlin.math.log10
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -305,13 +306,13 @@ fun Step(n: String, title: String, sub: String?, done: Boolean, active: Boolean)
  * Their dot sits under their name, joined to yours by a line with the distance on it.
  */
 @Composable
-fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modifier = Modifier, ringKm: Double = 1.0) {
+fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modifier = Modifier) {
     val c = K.c
     val northLabel = "N"
     val heading = rememberHeading()?.toDouble() ?: 0.0
     val rel = bearingDeg?.let { it - heading }
     val there: ((Float, Float) -> Offset)? = if (rel != null && distanceM != null) {
-        { w, h -> radarPoint(w, h, rel, distanceM, ringKm) }
+        { w, h -> radarPoint(w, h, rel, distanceM) }
     } else null
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.radar1)) {
         Canvas(Modifier.fillMaxSize()) {
@@ -356,10 +357,13 @@ fun Radar(name: String, bearingDeg: Double?, distanceM: Double?, modifier: Modif
     }
 }
 
-/** Where they are on the radar, in pixels. Rings at ringKm and 2 * ringKm; anything farther sits at the edge. */
-private fun radarPoint(w: Float, h: Float, bearingDeg: Double, distanceM: Double, ringKm: Double): Offset {
+/**
+ * Where they are on the radar, in pixels. The rings are 100 m, 1 km and 10 km (inner, middle, outer),
+ * so their dot creeps in as you get closer. Nearer than 100 m sits on the inner ring, farther than 10 km on the outer.
+ */
+private fun radarPoint(w: Float, h: Float, bearingDeg: Double, distanceM: Double): Offset {
     val r = min(w, h) / 2
-    val frac = (distanceM / (ringKm * 1000 * 2)).coerceIn(0.8, 1.0) * 0.7 // room for the name under a southern dot
+    val frac = (0.25 + 0.25 * log10(distanceM.coerceAtLeast(1.0) / 100)).coerceIn(0.25, 0.75)
     val a = Math.toRadians(bearingDeg)
     return Offset(w / 2 + (r * frac * sin(a)).toFloat(), h / 2 - (r * frac * cos(a)).toFloat())
 }
