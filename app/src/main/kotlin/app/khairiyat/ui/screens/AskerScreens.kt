@@ -114,7 +114,7 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
     // An answer is only shown for 10 minutes; after that the card goes back to "ask them".
     var nowT by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while (true) { delay(15_000); nowT = Instant.now() } }
-    val h = heard[first.id]?.takeIf { Duration.between(it.time, nowT).toMinutes() < 10 }
+    val h = app.khairiyat.widget.Widgets.shown(heard[first.id], nowT)
     KScreen {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo(); Box(Modifier.weight(1f))

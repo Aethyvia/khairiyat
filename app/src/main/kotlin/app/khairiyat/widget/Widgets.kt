@@ -23,6 +23,10 @@ import java.time.Instant
 object Widgets {
     private val all = listOf(MumWidget::class.java, AskerWidget::class.java, PersonWidget::class.java)
 
+    /** How long an answer is shown before the app goes back to asking them. */
+    val SHOWN_FOR: java.time.Duration = java.time.Duration.ofMinutes(10)
+    fun shown(h: LastHeard?, now: Instant = Instant.now()): LastHeard? = h?.takeIf { it.time.plus(SHOWN_FOR).isAfter(now) }
+
     fun refresh(c: Context) {
         val m = AppWidgetManager.getInstance(c)
         all.forEach { k ->
@@ -30,7 +34,16 @@ object Widgets {
             if (ids.isNotEmpty()) c.sendBroadcast(Intent(c, k).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
         }
+        // Redraw again when the newest answer on show runs out, so the widgets go back to "Not asked yet".
+        val ends = c.graph.inbox.last.value.values.mapNotNull { shown(it)?.time?.plus(SHOWN_FOR) }.minOrNull() ?: return
+        val again = PendingIntent.getBroadcast(c, 914, Intent(c, AskerWidget::class.java).setAction(REDRAW),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // Every 2 minutes until then: Android may delay an inexact timer by up to 75% of its wait, so short waits keep
+        // it close to 10 minutes (and keep "6 min ago" current). Exact timers need a permission new installs don't get.
+        val at = minOf(ends.toEpochMilli() + 1000, System.currentTimeMillis() + 120_000)
+        c.getSystemService(android.app.AlarmManager::class.java).setAndAllowWhileIdle(android.app.AlarmManager.RTC, at, again)
     }
+    internal const val REDRAW = "app.khairiyat.widget.REDRAW"
 
     internal fun open(c: Context, route: String, req: Int): PendingIntent = PendingIntent.getActivity(
         c, req, Intent(c, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, route)
@@ -66,7 +79,7 @@ object Widgets {
         val g = c.graph
         val last = g.inbox.last.value
         val p = g.settings.flow.value.finds.maxByOrNull { last[it.id]?.time ?: Instant.MIN }
-        return p to p?.let { last[it.id] }
+        return p to p?.let { shown(last[it.id]) }
     }
 
     /** Name, place, time, Ask again, and Open in Maps once there is a location. */
@@ -110,6 +123,8 @@ class MumWidget : AppWidgetProvider() {
 
 /** Your large widget: the latest answer as words. */
 class AskerWidget : AppWidgetProvider() {
+    override fun onReceive(c: Context, i: Intent) = if (i.action == Widgets.REDRAW) Widgets.refresh(c) else super.onReceive(c, i)
+
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         val (p, heard) = Widgets.latest(c)
         ids.forEach { m.updateAppWidget(it, Widgets.answerCard(c, R.layout.widget_you, p, heard)) }
@@ -125,7 +140,7 @@ class PersonWidget : AppWidgetProvider() {
         val last = g.inbox.last.value
         ids.forEach { id ->
             val p = finds.firstOrNull { it.id == personFor(c, id) } ?: finds.singleOrNull()
-            val heard = p?.let { last[it.id] }
+            val heard = p?.let { Widgets.shown(last[it.id]) }
             val v = RemoteViews(c.packageName, R.layout.widget_person)
             v.setTextViewText(R.id.w_face, p?.name?.take(1)?.uppercase() ?: "?")
             v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.pick_person))
