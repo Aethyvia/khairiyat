@@ -194,8 +194,17 @@ class GeofenceReceiver : BroadcastReceiver() {
 
 /** What Mum can do, from her home screen, the notification or a widget. */
 object MumActions {
+    private var lastReached = 0L
+
     fun reached(context: Context, placeId: String? = null) {
         val g = context.graph
+        // Once per 2 minutes, however often it's pressed (button, widget, notification or arriving).
+        // shortcut: kept in memory, so it resets if Android closes the app; store it if that ever matters.
+        synchronized(this) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastReached != 0L && now - lastReached < 120_000) return
+            lastReached = now
+        }
         g.scope.launch {
             val s = g.settings.current()
             val fix = g.location.current(Duration.ofSeconds(30)) ?: g.location.lastKnown() ?: return@launch
