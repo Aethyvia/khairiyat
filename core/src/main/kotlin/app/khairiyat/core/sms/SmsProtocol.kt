@@ -121,6 +121,9 @@ object SmsProtocol {
 
     fun paused(lang: ReplyLanguage, backAt: String) = lang.p().let { compose(lang, it.notSharing, it.backAt.format(backAt)) }
 
+    /** Asked more often than allowed. Reads as a pause until [backAt], so older versions understand it too. */
+    fun tooMany(lang: ReplyLanguage, backAt: String) = lang.p().let { compose(lang, it.tooMany, it.notSharing, it.backAt.format(backAt)) }
+
     fun help(lang: ReplyLanguage, name: String, place: String?, time: String, battery: Int?, at: LatLng?, accuracyM: Float?): String {
         val p = lang.p()
         val head = if (name.isBlank()) "${p.help} ${p.comeGetMe}" else "${p.help} ${clean(name)}: ${p.comeGetMe}"

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.model.Person
+import app.khairiyat.core.model.Phones
 import app.khairiyat.core.model.ReplyLanguage
 import app.khairiyat.core.model.SavedPlace
 import kotlinx.coroutines.CoroutineScope
@@ -130,7 +131,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 people = o.optJSONArray("people")?.let { arr ->
                     (0 until arr.length()).map { i ->
                         val p = arr.getJSONObject(i)
-                        Person(p.getString("id"), p.getString("name"), p.getString("phone"),
+                        Person(p.getString("id"), p.getString("name"), p.getString("phone").let { Phones.full(it) ?: it },
                             canAsk = p.optBoolean("canAsk", true),
                             language = p.optString("lang").let { l -> ReplyLanguage.entries.firstOrNull { it.name == l } },
                             findable = p.optBoolean("findable"),

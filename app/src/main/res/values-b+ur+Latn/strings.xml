@@ -105,6 +105,9 @@
     <string name="add_person">Kisi ko add karein</string>
     <string name="their_name">Un ka naam, jaise Ammi</string>
     <string name="their_number">Un ka phone number</string>
+    <string name="number_hint">Pehle 0 ke baghair number</string>
+    <string name="country">Mulk</string>
+    <string name="search_country">Mulk ya code talaash karein</string>
     <string name="add_error">Meharbani kar ke naam aur poora phone number likhein.</string>
     <string name="wheres_x">%1$s kahan hain?</string>
     <string name="ask_where_x">Poochein %1$s kahan hain</string>

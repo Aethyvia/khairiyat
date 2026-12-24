@@ -217,7 +217,15 @@ class AskTest {
                 paused = start.plusSeconds(3780)
         val p = tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply
         assertEquals("Khairiyat: Not sharing right now\nBack at 10:03 pm", p.body)
-        assertTrue((tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply).tooManyAsks)
+        // 3 asks so far: 3 more are answered, the 7th in the hour gets one "too many" text, then silence.
+        repeat(3) { assertTrue(!(tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply).tooManyAsks) }
+        val over = tr.onText(noor.phone, "Khairiyat: Location?") as TextDecision.Reply
+        assertTrue(over.tooManyAsks)
+        assertEquals("Khairiyat: Too many asks\nNot sharing right now\nBack at 10:00 pm", over.body)
+        assertEquals(SmsProtocol.Kind.PAUSED, SmsProtocol.parse(over.body)!!.kind)
+        assertEquals(TextDecision.Ignore, tr.onText(noor.phone, "Khairiyat: Location?"))
+        // Follows count apart from asks: following straight after is still answered.
+        assertTrue((tr.onText(noor.phone, "Khairiyat: Location? Live 30 min") as TextDecision.Reply).follow)
     }
 
     /** Kids on English, Mum on Roman Urdu, Dadi on Urdu: everyone reads their own language. */

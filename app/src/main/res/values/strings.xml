@@ -105,6 +105,9 @@
     <string name="add_person">Add someone</string>
     <string name="their_name">Their name, e.g. Mum</string>
     <string name="their_number">Their phone number</string>
+    <string name="number_hint">Number without the first 0</string>
+    <string name="country">Country</string>
+    <string name="search_country">Search country or code</string>
     <string name="add_error">Please fill in the name and the full phone number.</string>
     <string name="wheres_x">Where\'s %1$s?</string>
     <string name="ask_where_x">Ask where %1$s is</string>

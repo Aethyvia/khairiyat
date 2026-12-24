@@ -105,6 +105,9 @@
     <string name="add_person">کسی کو شامل کریں</string>
     <string name="their_name">ان کا نام، جیسے امی</string>
     <string name="their_number">ان کا فون نمبر</string>
+    <string name="number_hint">پہلے 0 کے بغیر نمبر</string>
+    <string name="country">ملک</string>
+    <string name="search_country">ملک یا کوڈ تلاش کریں</string>
     <string name="add_error">براہ کرم نام اور پورا فون نمبر لکھیں۔</string>
     <string name="wheres_x">%1$s کہاں ہیں؟</string>
     <string name="ask_where_x">پوچھیں %1$s کہاں ہیں</string>

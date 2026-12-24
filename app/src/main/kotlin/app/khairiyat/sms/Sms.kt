@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger
 enum class Delivery { SENDING, SENT, DELIVERED, FAILED }
 
 /** Sends texts from the chosen SIM and follows each one until it is delivered. */
-class SmsSender(private val context: Context, private val simId: () -> Int) {
+class SmsSender(private val context: Context, private val log: app.khairiyat.core.respond.RateLog, private val simId: () -> Int) {
     private val nextId = AtomicInteger(1)
     private val _status = MutableStateFlow<Map<String, Delivery>>(emptyMap())
     /** Keyed by the tag passed to [send], e.g. "help:noor". */
@@ -56,9 +56,17 @@ class SmsSender(private val context: Context, private val simId: () -> Int) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
     )
 
-    fun send(to: String, body: String, tag: String? = null) {
+    /**
+     * Sends [body]. [optional] texts (follow updates) are skipped, returning false, once this phone has sent
+     * [BUDGET] texts in 30 minutes: Android stops apps at about 30 and asks the user to allow more, which nobody
+     * sees mid-follow. Answers and help always go.
+     */
+    fun send(to: String, body: String, tag: String? = null, optional: Boolean = false): Boolean {
         val sms = manager()
         val parts = sms.divideMessage(body)
+        val now = java.time.Instant.now()
+        if (optional && log.times("sms", WINDOW, now).size + parts.size > BUDGET) return false
+        repeat(parts.size) { log.add("sms", now) }
         val t = tag ?: "msg:${nextId.get()}"
         _status.value = _status.value + (t to Delivery.SENDING)
         fun pi(action: String) = pi(action, t)
@@ -66,6 +74,7 @@ class SmsSender(private val context: Context, private val simId: () -> Int) {
         val delivered = ArrayList(parts.map { pi(ACTION_DELIVERED) })
         if (parts.size == 1) sms.sendTextMessage(to, null, body, sent[0], delivered[0])
         else sms.sendMultipartTextMessage(to, null, parts, sent, delivered)
+        return true
     }
 
     /** A silent follow text to Khairiyat's port: never shown in Messages, never buzzes. */
@@ -89,6 +98,9 @@ class SmsSender(private val context: Context, private val simId: () -> Int) {
 
     companion object {
         private val EMULATOR = Regex("""\+1555521(55\d\d)""")
+        private val WINDOW: java.time.Duration = java.time.Duration.ofMinutes(30)
+        /** Of Android's ~30 per 30 minutes, the rest is kept for answers and help. */
+        private const val BUDGET = 24
         const val ACTION_SENT = "app.khairiyat.SMS_SENT"
         const val ACTION_DELIVERED = "app.khairiyat.SMS_DELIVERED"
     }
@@ -155,7 +167,7 @@ class AndroidTextChannel(
     }
 
     override suspend fun sendStop(person: Person, plain: Boolean) {
-        if (plain) return sender.send(person.phone, SmsProtocol.stopText(language()), tag = "stoptext:${person.id}")
+        if (plain) { sender.send(person.phone, SmsProtocol.stopText(language()), tag = "stoptext:${person.id}"); return }
         val tag = "stop:${person.id}:${System.currentTimeMillis()}"
         sender.sendFollow(person.phone, Follow.Stop, tag)
         // Not through in a minute: their network drops silent texts, so say it in a normal one.

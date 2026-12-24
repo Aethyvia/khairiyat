@@ -31,6 +31,7 @@ import java.util.Locale
 
 object Notifications {
     const val SHARING_ID = 1
+    private const val LOCATION_ID = 4
     private const val HELP_ID = 2
     private const val CH_SHARING = "sharing"
     private const val CH_ALERTS = "alerts"
@@ -93,6 +94,8 @@ object Notifications {
             .setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setColor(0xFF1B2260.toInt())
+            // Tapping opens the app and clears it from the bar.
+            .setAutoCancel(true)
 
     /** Mum's ongoing notification: only Khairiyat's own buttons, no Help (that stays behind the countdown). */
     fun sharing(c: Context, s: AppSettings): Notification {
@@ -100,7 +103,7 @@ object Notifications {
         val paused = s.pausedUntil?.takeIf { it.isAfter(java.time.Instant.now()) }
         val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, who).replaceFirstChar { it.uppercase() }
         return base(c, CH_SHARING, c.getString(R.string.n_sharing_title), text)
-            .setOngoing(true).setSilent(true)
+            .setOngoing(true).setSilent(true).setAutoCancel(false)
             .setContentIntent(open(c, "mum_home", 10))
             .addAction(0, c.getString(R.string.reached), action(c, ActionReceiver.REACHED, 11))
             .addAction(0, c.getString(R.string.pause), open(c, "pause", 12))
@@ -131,7 +134,8 @@ object Notifications {
         val stop = NotificationCompat.Action.Builder(0, c.getString(R.string.stop), action(c, ActionReceiver.STOP_SHARE, 32, asker.id))
             .setAuthenticationRequired(true).build()
         post(c, 200 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text).about(c, asker, spoken = true)
-            .setOngoing(true).setContentIntent(open(c, "mum_home", 30))
+            // Stays while she's followed; the timeout clears it even if the app was closed before the end.
+            .setOngoing(true).setAutoCancel(false).setTimeoutAfter(length.plusMinutes(2).toMillis()).setContentIntent(open(c, "mum_home", 30))
             .addAction(0, c.getString(R.string.listen), listen(c, "$title. $text", 33))
             .addAction(stop)
             .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 31))
@@ -154,7 +158,8 @@ object Notifications {
         val full = open(c, "help/${who.id}", 50)
         post(c, HELP_ID, base(c, CH_HELP, title, text).about(c, who).setColor(0xFFC9205A.toInt())
             .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setFullScreenIntent(full, true).setContentIntent(full).setOngoing(true)
+            // Can't be swiped away by accident: tapping it, I'm coming, or 2 hours clear it.
+            .setFullScreenIntent(full, true).setContentIntent(full).setOngoing(true).setTimeoutAfter(Duration.ofHours(2).toMillis())
             .addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 51))
             .apply { maps(c, who, reply)?.let { addAction(0, c.getString(R.string.map), it) } }
             .addAction(0, c.getString(R.string.im_coming), action(c, ActionReceiver.COMING, 52, who.id))
@@ -165,7 +170,23 @@ object Notifications {
 
     fun cancelHelp(c: Context) = NotificationManagerCompat.from(c).cancel(HELP_ID)
 
-    /** Mum's phone: stays up while location is off, since nobody can find her then. */
+    /** Mum's phone: stays up while location is off, since nobody can find her then. Clears when it's back on. */
+    fun locationOff(c: Context) = app.khairiyat.work.LocationCheckWorker.start(c).also { locationOffPost(c) }
+
+    private fun locationOffPost(c: Context) = post(c, LOCATION_ID, base(c, CH_ALERTS, c.getString(R.string.location_off_title), c.getString(R.string.location_off_sub))
+        .setOngoing(true).setAutoCancel(false).setOnlyAlertOnce(true).setContentIntent(open(c, LOCATION_ROUTE, 70))
+        .addAction(0, c.getString(R.string.turn_on_location), open(c, LOCATION_ROUTE, 71)).build())
+
+    fun locationOn(c: Context) {
+        NotificationManagerCompat.from(c).cancel(LOCATION_ID)
+        app.khairiyat.work.LocationCheckWorker.stop(c)
+    }
+
+    /** Shows or clears [locationOff] to match the switch, on the phone that is found. */
+    fun checkLocation(c: Context) {
+        val s = c.graph.settings.flow.value
+        if (s.setupDone && s.role.shares && !app.khairiyat.location.LocationSwitch.isOn(c)) locationOff(c) else locationOn(c)
+    }
 
     /** Not a screen: opening the app with it shows the "Turn on location?" box. */
     const val LOCATION_ROUTE = "location_on"
@@ -226,7 +247,7 @@ object Notifications {
             Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         post(c, 700 + who.id.hashCode() % 1000, base(c, CH_ALERTS, c.getString(R.string.following_x, who.name), text).about(c, who)
             // In the main section and on its own, not tucked in with the quiet Sharing one.
-            .setOngoing(true).setSilent(true).setGroup("follow:${who.id}").setProgress(length.toMinutes().toInt(), used, false)
+            .setOngoing(true).setSilent(true).setAutoCancel(false).setTimeoutAfter(left.plusMinutes(5).toMillis()).setGroup("follow:${who.id}").setProgress(length.toMinutes().toInt(), used, false)
             .setContentIntent(open(c, "follow/${who.id}", 87 + who.id.hashCode()))
             .addAction(0, c.getString(R.string.directions), go)
             .addAction(0, c.getString(R.string.call), dial(c, who.phone, 88))
@@ -317,6 +338,9 @@ class ActionReceiver : BroadcastReceiver() {
         /** "I'm coming" goes to the person who needs help and to everyone else on the list. */
         fun iAmComing(context: Context, personId: String) {
             val g = context.graph
+            Notifications.cancelHelp(context)
+            // Once per 2 minutes: it texts everyone on the list.
+            if (!g.rateLog.allow("coming", java.time.Duration.ofMinutes(2), 1, g.now())) return
             g.scope.launch {
                 val s = g.settings.current()
                 val me = s.myName.ifBlank { "Family" }

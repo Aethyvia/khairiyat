@@ -52,10 +52,30 @@ enum class ReplyLanguage(val tag: String, val nativeName: String, val latin: Boo
 }
 
 object Phones {
-    /** Compares numbers by their last 10 digits, so +92 300 1234567 matches 0300-1234567. */
+    /** This phone's country calling code ("92"), for numbers written the local way (0300...). Set from the SIM at start. */
+    @Volatile var home: String = "92"
+
+    /**
+     * The full international number ("+923001234567") however it's written: +92 300..., 0092..., 0300..., 300...
+     * Null when it's too short or long to be a phone number (short codes, typos).
+     */
+    fun full(raw: String, cc: String = home): String? {
+        val t = raw.trim()
+        val d = t.filter(Char::isDigit)
+        val n = when {
+            t.startsWith("+") -> d
+            d.startsWith("00") -> d.drop(2)
+            d.startsWith("0") -> cc + d.drop(1)
+            // Written with the country code but no "+": 923001234567.
+            d.startsWith(cc) && d.length >= cc.length + 9 -> d
+            else -> cc + d
+        }
+        return if (n.length in 8..15) "+$n" else null
+    }
+
+    /** The whole number must match, country code included; a short or partial number never matches. */
     fun same(a: String, b: String): Boolean {
-        val da = a.filter(Char::isDigit).takeLast(10)
-        val db = b.filter(Char::isDigit).takeLast(10)
-        return da.isNotEmpty() && da == db
+        val x = full(a) ?: return false
+        return x == full(b)
     }
 }

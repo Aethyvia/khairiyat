@@ -188,23 +188,25 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
-    val pick = rememberContactPicker { n, p -> name = n; phone = p }
+    val pick = rememberContactPicker { n, p -> name = n; phone = app.khairiyat.core.model.Phones.full(p) ?: p }
     val title = stringResource(R.string.add_person)
     KScreen {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
         Pill(stringResource(R.string.add_from_contacts), KIcons.Plus, pick, bg = K.c.white)
         KField(name, { name = it }, stringResource(R.string.their_name))
-        KField(phone, { phone = it }, stringResource(R.string.their_number), number = true)
+        Text(stringResource(R.string.their_number), style = K.t.body1, color = K.c.navy)
+        PhoneField(phone) { phone = it }
         error?.let { Note(stringResource(it), KIcons.Warning) }
         BigButton(stringResource(R.string.save), KIcons.Check, {
-            if (name.isBlank() || phone.filter(Char::isDigit).length < 7) { error = R.string.add_error; return@BigButton }
+            val full = app.khairiyat.core.model.Phones.full(phone)
+            if (name.isBlank() || full == null) { error = R.string.add_error; return@BigButton }
             scope.launch {
                 g.settings.update { st ->
                     val same = st.people.firstOrNull { app.khairiyat.core.model.Phones.same(it.phone, phone) }
                     st.copy(people = if (same != null) st.people.map {
                         if (it.id == same.id) it.copy(findable = true) else it
-                    } else st.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), phone.trim(), canAsk = false,
+                    } else st.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), full, canAsk = false,
                         findable = true))
                 }
                 if (setup) nav.navigate("perms") else nav.popBackStack()

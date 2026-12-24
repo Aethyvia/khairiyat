@@ -12,6 +12,7 @@ import app.khairiyat.core.sms.Follow
 import app.khairiyat.core.sms.SmsProtocol
 import app.khairiyat.data.HelpCall
 import app.khairiyat.data.Inbox
+import app.khairiyat.data.PrefsRateLog
 import app.khairiyat.data.LastHeard
 import app.khairiyat.data.SettingsRepository
 import app.khairiyat.location.AndroidLocationSource
@@ -35,11 +36,23 @@ class KhairiyatApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before anything reads numbers: "0300..." means this phone's country.
+        Phones.home = app.khairiyat.data.Countries.home(this).code
         graph = AppGraph(this)
         Notifications.createChannels(this)
         DailyCheckWorker.schedule(this)
         // Arrival circles and widgets follow the settings; this also re-adds the circles after a restart.
-        graph.scope.launch { graph.settings.flow.collect { app.khairiyat.service.Arrivals.register(this@KhairiyatApp); Widgets.refresh(this@KhairiyatApp) } }
+        // While the app runs, the location switch shows and clears "Location is off" at once.
+        androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) = Notifications.checkLocation(c)
+        }, android.content.IntentFilter(android.location.LocationManager.PROVIDERS_CHANGED_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        graph.scope.launch {
+            graph.settings.flow.collect {
+                app.khairiyat.service.Arrivals.register(this@KhairiyatApp)
+                Widgets.refresh(this@KhairiyatApp)
+                Notifications.checkLocation(this@KhairiyatApp)
+            }
+        }
     }
 }
 
@@ -54,7 +67,9 @@ class AppGraph(private val app: Application) {
     val settings = SettingsRepository(app, scope)
     val inbox = Inbox(app)
     val location = AndroidLocationSource(app)
-    val smsSender = SmsSender(app) { settings.flow.value.simId }
+    /** When asks, follows, buttons and texts happened, for the limits. */
+    val rateLog = PrefsRateLog(app)
+    val smsSender = SmsSender(app, rateLog) { settings.flow.value.simId }
     /** Requests go out in this phone's own language, so the answer comes back in it. */
     val texts = AndroidTextChannel(smsSender, inbox) { settings.flow.value.replyLanguage }
 
@@ -68,7 +83,7 @@ class AppGraph(private val app: Application) {
         return ResponderSettings(s.myName, s.people, s.places, s.pausedUntil, s.replyLanguage, zone, matchAsker = s.matchAsker)
     }
 
-    val textResponder = TextResponder(::responderSettings, location, naming, now)
+    val textResponder = TextResponder(::responderSettings, location, naming, now, log = rateLog)
 
     /** A silent follow text arrived: a stop for this phone, or an update for the asking screen. */
     fun onFollowText(from: String, msg: Follow.Msg) {

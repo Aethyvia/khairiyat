@@ -38,6 +38,8 @@ data class Phrases(
     val rightHere: String,
     /** Words that ask "where are you?", alone or after the prefix. */
     val whereWords: List<String>,
+    /** Sent once when someone asks more often than allowed. */
+    val tooMany: String,
 )
 
 object Phrasebook {
@@ -54,6 +56,7 @@ object Phrasebook {
             compass = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"),
             // Bengali and Arabic typed in English letters get an English answer.
             rightHere = "right here", whereWords = listOf("location", "loc", "where", "kothay", "kothai", "wein", "wain", "ayna"),
+            tooMany = "Too many asks",
         ),
         ReplyLanguage.ROMAN_URDU to Phrases(
             prefix = "Khairiyat:", stop = ".", battery = "Battery %d%%", noGps = "GPS nahi", locationOff = "Location band hai",
@@ -64,6 +67,7 @@ object Phrasebook {
             needsFixing = "%s ka phone theek karna hai. Us par Khairiyat kholen",
             compass = listOf("shumal", "shumal-mashriq", "mashriq", "junoob-mashriq", "junoob", "junoob-maghrib", "maghrib", "shumal-maghrib"),
             rightHere = "bilkul paas", whereWords = listOf("kahan", "kahaan", "kidhar"),
+            tooMany = "Bohat zyada baar poocha",
         ),
         ReplyLanguage.URDU to Phrases(
             prefix = "خیریت:", stop = "۔", battery = "بیٹری %d%%", noGps = "جی پی ایس نہیں", locationOff = "لوکیشن بند ہے",
@@ -73,6 +77,7 @@ object Phrasebook {
             mistake = "میں ٹھیک ہوں، غلطی سے ہوا", pleaseCall = "کال کریں",
             needsFixing = "%s کا فون ٹھیک کرنا ہے۔ اس پر خیریت کھولیں",
             compass = urduCompass, rightHere = "بالکل پاس", whereWords = listOf("کہاں", "کدھر"),
+            tooMany = "بہت زیادہ بار پوچھا",
         ),
     )
 

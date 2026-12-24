@@ -69,3 +69,21 @@ class DailyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
     }
 }
+
+/**
+ * While "Location is off" shows: checks every 15 minutes (Android's shortest), so it clears even if the app
+ * was closed when location came back on. Android no longer tells closed apps about the switch.
+ */
+class LocationCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        app.khairiyat.notify.Notifications.checkLocation(applicationContext)
+        return Result.success()
+    }
+
+    companion object {
+        private const val NAME = "location-check"
+        fun start(c: Context) = WorkManager.getInstance(c).enqueueUniquePeriodicWork(
+            NAME, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<LocationCheckWorker>(15, TimeUnit.MINUTES).build())
+        fun stop(c: Context) = WorkManager.getInstance(c).cancelUniqueWork(NAME)
+    }
+}

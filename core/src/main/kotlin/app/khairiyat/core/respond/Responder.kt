@@ -36,13 +36,36 @@ data class ResponderSettings(
     val pausedUntil: Instant?,
     val replyLanguage: ReplyLanguage,
     val zone: ZoneId,
-    /** "warns after 3 asks in an hour" */
-    val warnAfterAsksPerHour: Int = 3,
+    /** Answers per person per hour; more get one "too many asks" text, then silence. One every 10 minutes. */
+    val asksPerHour: Int = 6,
+    /** Follows per person per hour, counted apart from asks: each one can be 30 texts. */
+    val followsPerHour: Int = 3,
     /** Reply in each asker's own language (from their request). Off: always [replyLanguage]. */
     val matchAsker: Boolean = true,
 ) {
     /** The language to write to [p] in, for texts they did not ask for (Help, I've reached...). */
     fun languageFor(p: Person): ReplyLanguage = if (matchAsker) p.language ?: replyLanguage else replyLanguage
+}
+
+/** When things happened (asks, follows, texts sent), kept so limits hold even if the app is closed in between. */
+interface RateLog {
+    /** Times [key] happened within [window] before [now], oldest first. */
+    fun times(key: String, window: Duration, now: Instant): List<Instant>
+    fun add(key: String, at: Instant)
+
+    /** Records [key] and returns true if it happened fewer than [max] times in [window]; otherwise false and records nothing. */
+    fun allow(key: String, window: Duration, max: Int, now: Instant): Boolean = synchronized(this) {
+        if (times(key, window, now).size >= max) return false
+        add(key, now)
+        true
+    }
+}
+
+class MemoryRateLog : RateLog {
+    private val log = mutableMapOf<String, MutableList<Instant>>()
+    @Synchronized override fun times(key: String, window: Duration, now: Instant) =
+        log[key].orEmpty().filter { Duration.between(it, now) < window }
+    @Synchronized override fun add(key: String, at: Instant) { log.getOrPut(key) { mutableListOf() } += at }
 }
 
 /** Names a place: saved places first ("Home"), then the phone's lookup, else nothing (the asker sees distance and direction). */
@@ -82,8 +105,8 @@ class TextResponder(
     private val naming: PlaceNaming,
     private val now: () -> Instant,
     private val gpsWait: Duration = Duration.ofSeconds(45),
+    private val log: RateLog = MemoryRateLog(),
 ) {
-    private val asks = mutableMapOf<String, MutableList<Instant>>()
 
     suspend fun onText(fromNumber: String, body: String): TextDecision {
         val s = settings()
@@ -92,11 +115,20 @@ class TextResponder(
         }
         if (!SmsProtocol.isRequest(body)) return TextDecision.Ignore
         val person = s.people.firstOrNull { it.canAsk && Phones.same(it.phone, fromNumber) } ?: return TextDecision.Ignore
-        val tooMany = countAsk(person, s.warnAfterAsksPerHour)
         val asked = SmsProtocol.requestLanguage(body)
         val lang = if (s.matchAsker) asked ?: person.language ?: s.replyLanguage else s.replyLanguage
         val learned = asked?.takeIf { it != person.language }
-        return TextDecision.Reply(person, answer(s, lang), tooMany, learned, SmsProtocol.requestFollows(body), SmsProtocol.requestPlain(body))
+        val follow = SmsProtocol.requestFollows(body)
+        // Asks and follows have separate limits, so following just after asking is never blocked.
+        val key = (if (follow) "follow:" else "ask:") + person.id
+        val t = now()
+        if (!log.allow(key, HOUR, if (follow) s.followsPerHour else s.asksPerHour, t)) {
+            // Over the limit: say so once, with when they can ask again; after that, stay silent.
+            if (!log.allow("limit:$key", HOUR, 1, t)) return TextDecision.Ignore
+            val again = log.times(key, HOUR, t).first().plus(HOUR)
+            return TextDecision.Reply(person, SmsProtocol.tooMany(lang, SmsProtocol.clock(again, s.zone)), tooManyAsks = true, learned)
+        }
+        return TextDecision.Reply(person, answer(s, lang), false, learned, follow, SmsProtocol.requestPlain(body))
     }
 
     /** The reply text for right now. */
@@ -119,14 +151,7 @@ class TextResponder(
         return SmsProtocol.lastKnown(s.replyLanguage, name, SmsProtocol.clock(last.time, s.zone), last.batteryPct, last.at, last.accuracyM, off)
     }
 
-    @Synchronized
-    private fun countAsk(p: Person, limit: Int): Boolean {
-        val t = now()
-        val list = asks.getOrPut(p.id) { mutableListOf() }
-        list.removeAll { Duration.between(it, t) > Duration.ofHours(1) }
-        list += t
-        return list.size > limit
-    }
+    private companion object { val HOUR: Duration = Duration.ofHours(1) }
 }
 
 /**

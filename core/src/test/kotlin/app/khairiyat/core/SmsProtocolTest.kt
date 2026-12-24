@@ -112,6 +112,13 @@ class SmsProtocolTest {
         val street = SavedPlace("s", "Our street", nani, 300.0)
         assertEquals("Home", Geo.matchPlace(LatLng(31.52045, 74.35175), listOf(street, home))!!.name)
         assertTrue(Phones.same("+92 300 1234567", "0300-1234567"))
+        assertTrue(Phones.same("00923001234567", "3001234567"))
+        assertTrue(Phones.same("923001234567", "+923001234567"))
+        assertEquals("+923001234567", Phones.full("0300 1234567"))
+        // The whole number counts: same last digits in another country, or a short code, never match.
+        assertTrue(!Phones.same("+44 300 1234567", "0300-1234567"))
+        assertTrue(!Phones.same("8080", "8080"))
+        assertEquals(null, Phones.full("12345"))
     }
 
     @Test

@@ -300,6 +300,56 @@ fun KField(value: String, onChange: (String) -> Unit, label: String, number: Boo
     )
 }
 
+/**
+ * A phone number as country plus number: "🇵🇰 +92" then "3001234567". [value] and [onChange] use the full
+ * number ("+923001234567"). A leading 0 or a pasted +92 is taken care of while typing.
+ */
+@Composable
+fun PhoneField(value: String, onChange: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val home = remember { app.khairiyat.data.Countries.home(ctx) }
+    val start = remember(value) { app.khairiyat.data.Countries.split(value, home) }
+    var country by remember { mutableStateOf(start?.first ?: home) }
+    var number by remember { mutableStateOf(start?.second ?: value.filter(Char::isDigit).trimStart('0')) }
+    // A contact picked later replaces what's shown.
+    LaunchedEffect(start) { start?.let { country = it.first; number = it.second } }
+    var picking by remember { mutableStateOf(false) }
+    fun emit() = onChange(if (number.isEmpty()) "" else "+${country.code}$number")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Pill("${country.flag} +${country.code}", null, { picking = true }, bg = K.c.white)
+        Box(Modifier.weight(1f)) {
+            KField(number, { typed ->
+                val full = typed.trim()
+                if (full.startsWith("+") || full.startsWith("00")) {
+                    // Pasted with a country code: pick the country from it.
+                    app.khairiyat.core.model.Phones.full(full, country.code)?.let { f ->
+                        app.khairiyat.data.Countries.split(f, home)?.let { (c, n) -> country = c; number = n }
+                    }
+                } else number = full.filter(Char::isDigit).trimStart('0')
+                emit()
+            }, stringResource(R.string.number_hint), number = true)
+        }
+    }
+    if (picking) androidx.compose.ui.window.Dialog({ picking = false }) {
+        var q by remember { mutableStateOf("") }
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(24.dp)).background(K.c.paleYellow).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.country), style = K.t.h2, color = K.c.navy)
+            KField(q, { q = it }, stringResource(R.string.search_country))
+            val shown = app.khairiyat.data.Countries.all.filter {
+                q.isBlank() || it.name.contains(q.trim(), ignoreCase = true) || it.code.startsWith(q.trim().removePrefix("+"))
+            }
+            androidx.compose.foundation.lazy.LazyColumn {
+                items(shown.size) { i ->
+                    val c = shown[i]
+                    Text("${c.flag}  ${c.name}  +${c.code}", style = K.t.body1, color = K.c.navy,
+                        modifier = Modifier.fillMaxWidth().clickable { country = c; picking = false; emit() }.padding(vertical = 14.dp))
+                }
+            }
+        }
+    }
+}
+
 /** 1.5 Who can ask (Mum's phone). Only these people get an answer. */
 @Composable
 fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
@@ -311,7 +361,7 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
             g.settings.update { st ->
                 // Someone you already find goes on this list too, not in twice.
                 if (st.people.any { Phones.same(it.phone, phone) }) st.copy(people = st.people.map { if (Phones.same(it.phone, phone)) it.copy(canAsk = true) else it })
-                else st.copy(people = st.people + Person(UUID.randomUUID().toString(), name, phone))
+                else st.copy(people = st.people + Person(UUID.randomUUID().toString(), name, Phones.full(phone) ?: phone))
             }
         }
     }
