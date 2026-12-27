@@ -301,13 +301,7 @@ private fun AskingScreen(nav: NavController, u: app.khairiyat.ui.AskUi, vm: AskV
         if (status == Delivery.FAILED) {
             BigButton(stringResource(R.string.try_again), KIcons.Send, { vm.ask(u.person, u.follow) }, holdable = false)
         } else {
-            Card {
-                Step("1", stringResource(R.string.text_sent), stringResource(R.string.no_internet_needed), out, !out)
-                Step("2", stringResource(R.string.checking, u.person.name), stringResource(R.string.can_take_minute), false, out)
-                Step("3", stringResource(if (u.follow) R.string.updates_30 else R.string.answer_comes),
-                    stringResource(if (u.follow) R.string.updates_silent else R.string.as_normal_text), false, false)
-            }
-            Note(stringResource(R.string.waiting_note), KIcons.Clock, bg = K.c.white)
+            Note(stringResource(R.string.asking_x, u.person.name) + "\n" + stringResource(R.string.can_take_minute), KIcons.Clock, bg = K.c.white)
         }
     }
 }
