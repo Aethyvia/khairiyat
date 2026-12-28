@@ -71,11 +71,8 @@ object Notifications {
         return b
     }
 
-    /** Who it's about, and "Said out loud" when it was. */
-    private fun NotificationCompat.Builder.about(c: Context, who: Person, spoken: Boolean = false) = apply {
-        setLargeIcon(face(who.name))
-        if (spoken && c.graph.settings.flow.value.access.sayAlerts) setSubText(c.getString(R.string.said_aloud))
-    }
+    /** Who it's about. */
+    private fun NotificationCompat.Builder.about(who: Person) = apply { setLargeIcon(face(who.name)) }
 
     /** Listen: says the notification again. */
     private fun listen(c: Context, text: String, req: Int) = action(c, ActionReceiver.LISTEN, req, text)
@@ -99,6 +96,7 @@ object Notifications {
 
     /** Mum's ongoing notification: only Khairiyat's own buttons, no Help (that stays behind the countdown). */
     fun sharing(c: Context, s: AppSettings): Notification {
+        followedBy?.let { (asker, until) -> return followed(c, asker, until) }
         val who = names(c, s.helpers.map { it.name })
         val paused = s.pausedUntil?.takeIf { it.isAfter(java.time.Instant.now()) }
         val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, who).replaceFirstChar { it.uppercase() }
@@ -117,7 +115,7 @@ object Notifications {
         val title = c.getString(R.string.n_asked, asker.name)
         val text = if (reply?.kind == SmsProtocol.Kind.PAUSED) c.getString(R.string.n_told_paused, asker.name)
         else c.getString(R.string.n_now_knows, asker.name, where)
-        post(c, 100 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text).about(c, asker, spoken = true)
+        post(c, askedId(asker), base(c, CH_ALERTS, title, text).about(asker)
             .setContentIntent(open(c, "mum_home", 20))
             .addAction(0, c.getString(R.string.listen), listen(c, "$title. $text", 23))
             .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 21))
@@ -126,24 +124,40 @@ object Notifications {
         say(c, "$title. $text")
     }
 
-    fun beingWatched(c: Context, asker: Person, length: Duration) {
-        val until = time(c, java.time.Instant.now().plus(length))
+    /** Who is following her, newest first: shown on the Sharing notification instead of a notification of its own. */
+    @Volatile private var followedBy: Pair<Person, java.time.Instant>? = null
+
+    private fun followed(c: Context, asker: Person, until: java.time.Instant): Notification {
         val title = c.getString(R.string.n_live_title, asker.name)
-        val text = c.getString(R.string.n_live_text, until)
+        val text = c.getString(R.string.n_live_text, time(c, until))
         // Stop asks to unlock first, so someone else holding the phone can't end it.
         val stop = NotificationCompat.Action.Builder(0, c.getString(R.string.stop), action(c, ActionReceiver.STOP_SHARE, 32, asker.id))
             .setAuthenticationRequired(true).build()
-        post(c, 200 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, title, text).about(c, asker, spoken = true)
-            // Stays while she's followed; the timeout clears it even if the app was closed before the end.
-            .setOngoing(true).setAutoCancel(false).setTimeoutAfter(length.plusMinutes(2).toMillis()).setContentIntent(open(c, "mum_home", 30))
+        // The alerts channel, made silent: it shows with other alerts, not down in the quiet section.
+        return base(c, CH_ALERTS, title, text).about(asker)
+            .setOngoing(true).setSilent(true).setAutoCancel(false).setContentIntent(open(c, "mum_home", 30))
             .addAction(0, c.getString(R.string.listen), listen(c, "$title. $text", 33))
             .addAction(stop)
             .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 31))
-            .build())
-        say(c, "$title. $text")
+            .build()
     }
 
-    fun watchEnded(c: Context, asker: Person) = NotificationManagerCompat.from(c).cancel(200 + asker.id.hashCode() % 1000)
+    /** Being followed: the "asked" notification turns into the Sharing one, which says who and until when. */
+    fun beingWatched(c: Context, asker: Person, until: java.time.Instant) {
+        followedBy = asker to until
+        NotificationManagerCompat.from(c).cancel(askedId(asker))
+        post(c, SHARING_ID, sharing(c, c.graph.settings.flow.value))
+        say(c, c.getString(R.string.n_live_title, asker.name) + ". " + c.getString(R.string.n_live_text, time(c, until)))
+    }
+
+    // shortcut: with two people following at once, the notification names only the newest; fine until families do that often.
+    fun watchEnded(c: Context, asker: Person) {
+        if (followedBy?.first?.id == asker.id) followedBy = null
+        // Still followed by someone: show plain sharing. Otherwise the service stops and takes the notification with it.
+        if (app.khairiyat.service.Following.active()) post(c, SHARING_ID, sharing(c, c.graph.settings.flow.value))
+    }
+
+    private fun askedId(asker: Person) = 100 + asker.id.hashCode() % 1000
 
     fun tooManyAsks(c: Context, asker: Person) {
         post(c, 300 + asker.id.hashCode() % 1000, base(c, CH_ALERTS, c.getString(R.string.n_many_title, asker.name), c.getString(R.string.n_many_text))
@@ -156,7 +170,7 @@ object Notifications {
         val title = c.getString(R.string.needs_you, who.name)
         val text = c.getString(R.string.pressed_help, reply.timeText ?: "") + (reply.placeName?.let { " ${it.replaceFirstChar { ch -> ch.uppercase() }}." } ?: "")
         val full = open(c, "help/${who.id}", 50)
-        post(c, HELP_ID, base(c, CH_HELP, title, text).about(c, who).setColor(0xFFC9205A.toInt())
+        post(c, HELP_ID, base(c, CH_HELP, title, text).about(who).setColor(0xFFC9205A.toInt())
             .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
             // Can't be swiped away by accident: tapping it, I'm coming, or 2 hours clear it.
             .setFullScreenIntent(full, true).setContentIntent(full).setOngoing(true).setTimeoutAfter(Duration.ofHours(2).toMillis())
@@ -194,7 +208,7 @@ object Notifications {
     fun someoneComing(c: Context, who: Person) {
         val text = c.getString(R.string.is_coming, who.name)
         val more = c.getString(R.string.n_coming_text, who.name)
-        post(c, 400 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, more).about(c, who, spoken = true)
+        post(c, 400 + who.id.hashCode() % 1000, base(c, CH_ALERTS, text, more).about(who)
             .setContentIntent(open(c, "help_sent", 60))
             .addAction(0, c.getString(R.string.listen), listen(c, "$text. $more", 62))
             .addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 61)).build())
@@ -207,8 +221,10 @@ object Notifications {
         val detail = listOfNotNull(reply.placeName, reply.timeText, reply.batteryPct?.let { c.getString(R.string.battery_x, it) }).joinToString(" · ")
         // One per person, updated in place, so updates by text don't stack up or buzz each minute.
         // "Asking…" is replaced by the answer; cancelled first so the answer still makes a sound.
+        // While following, the following notification already shows each update.
+        if (who.id in followingNow) return
         if (asking.remove(who.id)) NotificationManagerCompat.from(c).cancel(answerId(who))
-        val n = base(c, CH_ALERTS, title, detail).about(c, who).setOnlyAlertOnce(true).setContentIntent(open(c, "answer/${who.id}", 80 + who.id.hashCode()))
+        val n = base(c, CH_ALERTS, title, detail).about(who).setOnlyAlertOnce(true).setContentIntent(open(c, "answer/${who.id}", 80 + who.id.hashCode()))
         maps(c, who, reply)?.let { n.addAction(0, c.getString(R.string.open_maps), it) }
         n.addAction(0, c.getString(R.string.call), dial(c, who.phone, 82))
         post(c, answerId(who), n.build())
@@ -216,13 +232,14 @@ object Notifications {
 
     private fun answerId(who: Person) = 600 + who.id.hashCode() % 1000
     private val asking = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val followingNow = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     /** Your phone, after Ask: "Asking Mum…", then "Delivered", then it turns into the answer. Quiet. */
     fun asking(c: Context, who: Person, delivered: Boolean) {
         if (!delivered) asking += who.id else if (who.id !in asking) return
         val text = if (delivered) c.getString(R.string.delivered_to, who.name) + ". " + c.getString(R.string.waiting_answer) else c.getString(R.string.sending_now)
-        post(c, answerId(who), base(c, CH_ALERTS, c.getString(R.string.asking_x, who.name), text).about(c, who)
-            .setSilent(true).setContentIntent(open(c, "ask/${who.id}", 83 + who.id.hashCode())).build())
+        post(c, answerId(who), base(c, CH_ALERTS, c.getString(R.string.asking_x, who.name), text).about(who)
+            .setSilent(true).setContentIntent(open(c, "home", 83 + who.id.hashCode())).build())
     }
 
     /** No answer, or not sent: the screen says why; the notification just goes. */
@@ -232,7 +249,7 @@ object Notifications {
     fun paused(c: Context, who: Person, reply: SmsProtocol.Reply) {
         asking.remove(who.id)
         val text = reply.backAt?.let { c.getString(R.string.n_paused_text, it) } ?: c.getString(R.string.n_paused_text2)
-        post(c, answerId(who), base(c, CH_ALERTS, c.getString(R.string.n_paused, who.name), text).about(c, who)
+        post(c, answerId(who), base(c, CH_ALERTS, c.getString(R.string.n_paused, who.name), text).about(who)
             .setContentIntent(open(c, "home", 84)).addAction(0, c.getString(R.string.call_x, who.name), dial(c, who.phone, 85)).build())
     }
 
@@ -245,9 +262,9 @@ object Notifications {
             c.getString(R.string.updated_at, time(c, updated))).joinToString(" · ")
         val go = PendingIntent.getActivity(c, 86, Intent(Intent.ACTION_VIEW,
             Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        post(c, 700 + who.id.hashCode() % 1000, base(c, CH_ALERTS, c.getString(R.string.following_x, who.name), text).about(c, who)
-            // In the main section and on its own, not tucked in with the quiet Sharing one.
-            .setOngoing(true).setSilent(true).setAutoCancel(false).setTimeoutAfter(left.plusMinutes(5).toMillis()).setGroup("follow:${who.id}").setProgress(length.toMinutes().toInt(), used, false)
+        followingNow += who.id
+        post(c, answerId(who), base(c, CH_ALERTS, c.getString(R.string.following_x, who.name), text).about(who)
+            .setOngoing(true).setSilent(true).setAutoCancel(false).setTimeoutAfter(left.plusMinutes(5).toMillis()).setProgress(length.toMinutes().toInt(), used, false)
             .setContentIntent(open(c, "follow/${who.id}", 87 + who.id.hashCode()))
             .addAction(0, c.getString(R.string.directions), go)
             .addAction(0, c.getString(R.string.call), dial(c, who.phone, 88))
@@ -255,7 +272,7 @@ object Notifications {
             .build())
     }
 
-    fun followEnded(c: Context, who: Person) = NotificationManagerCompat.from(c).cancel(700 + who.id.hashCode() % 1000)
+    fun followEnded(c: Context, who: Person) { if (followingNow.remove(who.id)) NotificationManagerCompat.from(c).cancel(answerId(who)) }
 
     /** Arrived, low battery: only told when something changes. */
     fun update(c: Context, who: Person, reply: SmsProtocol.Reply) {
@@ -269,7 +286,8 @@ object Notifications {
         val n = base(c, CH_ALERTS, text, detail)
             .setContentIntent(open(c, if (reply.at != null) "answer/${who.id}" else "home", 90 + who.id.hashCode()))
         maps(c, who, reply)?.let { n.addAction(0, c.getString(R.string.open_maps), it) }
-        post(c, 500 + who.id.hashCode() % 1000, n.addAction(0, c.getString(R.string.call), dial(c, who.phone, 71)).build())
+        followingNow.remove(who.id)
+        post(c, answerId(who), n.addAction(0, c.getString(R.string.call), dial(c, who.phone, 71)).build())
     }
 
     /** Opens the map app at their pin, named after them. */

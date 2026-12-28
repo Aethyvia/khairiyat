@@ -1,5 +1,6 @@
 package app.khairiyat.data
 
+import androidx.core.content.edit
 import android.content.Context
 import app.khairiyat.core.model.LatLng
 import app.khairiyat.core.sms.Follow
@@ -25,6 +26,9 @@ data class LastHeard(
     val backAt: String? = null,
     val viaLive: Boolean = false,
 )
+
+/** This phone's last answer: who asked, when, and the place they were told. */
+data class Asked(val name: String, val time: Instant, val place: String?)
 
 data class HelpCall(val personId: String, val reply: SmsProtocol.Reply, val receivedAt: Instant)
 
@@ -52,6 +56,16 @@ class Inbox(context: Context) {
     /** Who said "I'm coming" to this phone's last help call. Person id to time. */
     private val _coming = MutableStateFlow<Map<String, Instant>>(emptyMap())
     val coming: StateFlow<Map<String, Instant>> = _coming.asStateFlow()
+
+    private val _asked = MutableStateFlow(runCatching {
+        JSONObject(prefs.getString("asked", null)!!).let { Asked(it.getString("name"), Instant.ofEpochMilli(it.getLong("time")), it.optString("place").ifEmpty { null }) }
+    }.getOrNull())
+    val asked: StateFlow<Asked?> = _asked.asStateFlow()
+
+    fun noteAsked(a: Asked) {
+        _asked.value = a
+        prefs.edit { putString("asked", JSONObject().put("name", a.name).put("time", a.time.toEpochMilli()).put("place", a.place ?: "").toString()) }
+    }
 
     fun onText(fromNumber: String, reply: SmsProtocol.Reply) { _replies.tryEmit(fromNumber to reply) }
 

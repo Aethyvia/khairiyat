@@ -82,12 +82,30 @@ object Widgets {
         return p to p?.let { shown(last[it.id]) }
     }
 
-    /** Name, place, time, Ask again, and Open in Maps once there is a location. */
+    /** "Expires in 6 min": when the answer on show goes back to Ask. */
+    // shortcut: redrawn every 2 minutes or so (inexact alarm), so it can lag by a minute or two; exact timers need a permission.
+    internal fun expires(c: Context, h: LastHeard): String =
+        c.getString(R.string.expires_in, ((java.time.Duration.between(Instant.now(), h.time.plus(SHOWN_FOR)).seconds + 59) / 60).toInt().coerceAtLeast(1))
+
+    /** Name, place, time, expiry, Ask (again), and Open in Maps once there is a location. */
     internal fun answerCard(c: Context, layout: Int, p: Person?, heard: LastHeard?): RemoteViews {
         val v = RemoteViews(c.packageName, layout)
+        val paused = heard?.kind == app.khairiyat.core.sms.SmsProtocol.Kind.PAUSED
         v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.app_name))
-        v.setTextViewText(R.id.w_place, heard?.placeName?.replaceFirstChar { it.uppercase() } ?: if (heard?.at != null) c.getString(R.string.place_on_map) else c.getString(R.string.not_asked_yet))
-        v.setTextViewText(R.id.w_ago, heard?.let { ago(c, it) } ?: "")
+        v.setTextViewText(R.id.w_place, when {
+            p != null && paused -> c.getString(R.string.n_paused, p.name)
+            heard?.at != null -> heard.placeName?.replaceFirstChar { it.uppercase() } ?: c.getString(R.string.place_on_map)
+            p != null -> c.getString(R.string.wheres_x, p.name)
+            else -> c.getString(R.string.not_asked_yet)
+        })
+        v.setTextViewText(R.id.w_ago, when {
+            paused -> heard?.backAt?.let { c.getString(R.string.n_paused_text, it) } ?: c.getString(R.string.n_paused_text2)
+            heard?.at != null -> ago(c, heard)
+            else -> ""
+        })
+        v.setViewVisibility(R.id.w_exp, if (heard?.at != null) View.VISIBLE else View.GONE)
+        if (heard?.at != null) v.setTextViewText(R.id.w_exp, expires(c, heard))
+        v.setTextViewText(R.id.w_ask, c.getString(if (heard != null) R.string.ask_again else R.string.ask))
         val answer = if (p != null && heard?.at != null) "answer/${p.id}" else "home"
         v.setOnClickPendingIntent(R.id.w_root, open(c, answer, 912))
         v.setOnClickPendingIntent(R.id.w_ask, open(c, if (p != null) "ask/${p.id}" else "home", 910))
@@ -144,9 +162,12 @@ class PersonWidget : AppWidgetProvider() {
             val v = RemoteViews(c.packageName, R.layout.widget_person)
             v.setTextViewText(R.id.w_face, p?.name?.take(1)?.uppercase() ?: "?")
             v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.pick_person))
-            v.setTextViewText(R.id.w_place, heard?.let { h ->
-                listOfNotNull(h.placeName, Widgets.since(c, h.time)).joinToString(" · ")
-            } ?: if (p != null) c.getString(R.string.not_asked_yet) else "")
+            v.setTextViewText(R.id.w_place, when {
+                heard?.kind == app.khairiyat.core.sms.SmsProtocol.Kind.PAUSED -> c.getString(R.string.n_paused_text2)
+                heard != null -> listOfNotNull(heard.placeName, Widgets.since(c, heard.time)).joinToString(" · ")
+                p != null -> c.getString(R.string.not_asked_yet)
+                else -> ""
+            })
             if (p != null) {
                 v.setOnClickPendingIntent(R.id.w_ask, Widgets.open(c, "ask/${p.id}", 2000 + id))
                 v.setOnClickPendingIntent(R.id.w_root, Widgets.open(c, if (heard?.at != null) "answer/${p.id}" else "ask/${p.id}", 3000 + id))

@@ -90,6 +90,9 @@ class SharingService : LifecycleService() {
                     // Remember their language, so Help and "I've reached" reach them in it too.
                     d.learned?.let { lang -> graph.settings.update { it.withLanguage(d.to.id, lang) } }
                     Notifications.located(c, d.to, SmsProtocol.parse(d.body))
+                    SmsProtocol.parse(d.body)?.takeIf { it.kind != SmsProtocol.Kind.PAUSED }?.let {
+                        graph.inbox.noteAsked(app.khairiyat.data.Asked(d.to.name, graph.now(), it.placeName))
+                    }
                     if (d.tooManyAsks) Notifications.tooManyAsks(c, d.to)
                     val p = SmsProtocol.parse(d.body)
                     // Paused or location off: the reply said so, and there is nothing to follow.

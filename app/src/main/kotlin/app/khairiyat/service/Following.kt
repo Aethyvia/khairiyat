@@ -28,7 +28,6 @@ object Following {
         sessions.remove(to.id)?.cancel()
         stopped.remove(to.id)
         val endsAt = g.now().plus(length)
-        Notifications.beingWatched(c, to, length)
         sessions[to.id] = g.scope.launch {
             fun paused() = g.settings.flow.value.pausedUntil?.isAfter(g.now()) == true
             // Keeps the phone awake while followed: asleep, the minute waits and the place lookup stall and texts go out late.
@@ -47,11 +46,12 @@ object Following {
                 }
             } finally {
                 if (awake.isHeld) awake.release()
-                Notifications.watchEnded(c, to)
                 synchronized(this@Following) { if (sessions[to.id] == coroutineContext[Job]) sessions.remove(to.id) }
+                Notifications.watchEnded(c, to)
                 SharingService.stopIfIdle(c)
             }
         }
+        Notifications.beingWatched(c, to, endsAt)
     }
 
     /** Stop on Mum's "can see you live" notification: ends it now and tells their phone. */

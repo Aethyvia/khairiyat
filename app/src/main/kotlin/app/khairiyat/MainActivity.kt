@@ -99,7 +99,10 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
     LaunchedEffect(deepLink) {
         // Opening from a notification or widget skips the opening screen. Home goes underneath, so Back lands there.
         if (deepLink != null) {
-            val home = if (ctx.graph.settings.current().role == app.khairiyat.data.Role.FIND) "home" else "mum_home"
+            val role = ctx.graph.settings.current().role
+            // Both: the tab the link belongs to, so Back from an answer lands on Find family.
+            val finding = listOf("home", "ask/", "follow/", "answer/", "help/").any { deepLink.startsWith(it) }
+            val home = if (role == app.khairiyat.data.Role.FIND || (role == app.khairiyat.data.Role.BOTH && finding)) "home" else "mum_home"
             runCatching {
                 nav.navigate(home) { popUpTo(nav.graph.id) { inclusive = true } }
                 if (deepLink != home) nav.navigate(deepLink)

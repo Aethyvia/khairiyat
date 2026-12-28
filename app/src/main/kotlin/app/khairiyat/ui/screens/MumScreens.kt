@@ -1,5 +1,6 @@
 package app.khairiyat.ui.screens
 
+import androidx.core.content.edit
 import app.khairiyat.location.LocationSwitch
 import android.app.Activity
 import android.app.KeyguardManager
@@ -102,6 +103,7 @@ fun MumHome(nav: NavController) {
     LaunchedEffect(sent) { if (sent) { delay(6000); sent = false } }
     val first = Notifications.names(ctx, s.helpers.map { it.name })
     val paused = s.pausedUntil?.takeIf { it.isAfter(Instant.now()) }
+    LaunchedEffect(Unit) { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).edit { putString("last_home", "mum_home") } }
     val title = if (paused != null) stringResource(R.string.paused_until, Notifications.time(ctx, paused))
         else stringResource(R.string.can_find_you, first).replaceFirstChar { it.uppercase() }
     KScreen {
@@ -119,50 +121,47 @@ fun MumHome(nav: NavController) {
             Text(stringResource(R.string.location_off_sub), style = K.t.body1, color = K.c.white)
             BigButton(stringResource(R.string.turn_on_location), KIcons.Pin, { LocationSwitch.turnOn(ctx) }, bg = K.c.white, fg = K.c.navy)
         }
+        val asked by g.inbox.asked.collectAsStateWithLifecycle()
         Card {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(K.c.navy), contentAlignment = Alignment.Center) {
-                    Icon(if (paused != null) KIcons.Pause else KIcons.Heart, null, tint = K.c.white)
-                }
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = K.t.h2, color = K.c.navy)
-                    Text(stringResource(when {
-                        paused != null -> R.string.help_still_works
-                        s.helpers.size > 1 -> R.string.when_any_asks
-                        else -> R.string.when_asks
-                    }, first), style = K.t.small, color = K.c.muted)
+                    Text(if (paused != null) title else stringResource(R.string.sharing_on),
+                        style = if (s.role == Role.SHARE) K.t.h1 else K.t.h2, color = K.c.navy)
+                    Text(if (paused != null) stringResource(R.string.help_still_works)
+                        else stringResource(R.string.can_find_you, first).replaceFirstChar { it.uppercase() }, style = K.t.small, color = K.c.muted)
                 }
+                if (!s.access.simpleHome) Pill(stringResource(if (paused != null) R.string.resume else R.string.pause),
+                    if (paused != null) KIcons.Check else KIcons.Pause, { nav.navigate("pause") }, bg = K.c.lilac)
+            }
+            asked?.let { a ->
+                Text(stringResource(R.string.last_activity, a.name, Notifications.time(ctx, a.time), a.place ?: stringResource(R.string.your_place)),
+                    style = K.t.small, color = K.c.navy)
             }
         }
-        if (s.access.simpleHome) Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigTile(
-                if (sent) stringResource(R.string.sent) else stringResource(R.string.reached),
-                if (sent) stringResource(R.string.reached_sent, first) else stringResource(R.string.reached_sub, first),
-                KIcons.Check, K.c.navy, K.c.yellow, Modifier.weight(1f),
-            ) { MumActions.reached(ctx); sent = true }
-            BigTile(stringResource(R.string.come_get_me), stringResource(R.string.texts_everyone), KIcons.Warning, K.c.crimson, K.c.white, Modifier.weight(1f)) {
-                nav.navigate("countdown")
-            }
-        }
-        if (!s.access.simpleHome) {
-            BigButton(stringResource(if (paused != null) R.string.resume_sharing else R.string.pause_sharing), KIcons.Pause,
-                { nav.navigate("pause") }, bg = K.c.white, fg = K.c.navy, holdable = true)
+        BigTile(
+            if (sent) stringResource(R.string.sent) else stringResource(R.string.reached),
+            if (sent) stringResource(R.string.reached_sent, first) else stringResource(R.string.reached_sub, first),
+            KIcons.Check, K.c.navy, K.c.yellow,
+        ) { MumActions.reached(ctx); sent = true }
+        // The only button that always needs a hold: it texts everyone and can't be pressed by a pocket.
+        BigTile(stringResource(R.string.come_get_me), stringResource(R.string.texts_everyone), KIcons.Warning, K.c.crimson, K.c.white, minHoldMs = 2000) {
+            nav.navigate("countdown")
         }
     }
 }
 
 @Composable
 private fun BigTile(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, bg: androidx.compose.ui.graphics.Color,
-                    badge: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
+                    badge: androidx.compose.ui.graphics.Color, minHoldMs: Long = 0L, onClick: () -> Unit) {
     val fg = K.c.white
-    Box(modifier.heightIn(min = 400.dp)) {
-        BigButton("", null, onClick, Modifier.heightIn(min = 400.dp), bg = bg, fg = fg, height = 400.dp, holdable = true)
-        Column(Modifier.padding(18.dp).fillMaxWidth().heightIn(min = 364.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Box(Modifier.size(62.dp).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = if (badge == K.c.white) bg else K.c.navy, modifier = Modifier.size(32.dp))
+    Box(Modifier.fillMaxWidth().heightIn(min = 150.dp)) {
+        BigButton("", null, onClick, Modifier.heightIn(min = 150.dp), bg = bg, fg = fg, height = 150.dp, holdable = true, minHoldMs = minHoldMs)
+        Row(Modifier.padding(20.dp).fillMaxWidth().heightIn(min = 110.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = if (badge == K.c.white) bg else K.c.navy, modifier = Modifier.size(34.dp))
             }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(title, style = K.t.h2.copy(fontSize = 30.sp, lineHeight = 32.sp), color = fg)
                 Text(sub, style = K.t.small, color = fg)
             }

@@ -31,7 +31,7 @@ data class Accessibility(
     val listenButton: Boolean = true,
     val sayAlerts: Boolean = true,
     val flash: Boolean = false,
-    val holdToPress: Int = 1,       // 0 off, 1 = 1 sec, 2 = 2 sec
+    val holdToPress: Int = 0,       // 0 off, 1 = 1 sec, 2 = 2 sec. Come and get me always needs a hold.
     val vibrate: Boolean = true,
     val simpleHome: Boolean = false,
     /** Family asking or a help alert takes the phone off silent and Do Not Disturb. */
@@ -152,7 +152,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 dailyCheck = o.optBoolean("dailyCheck", true),
                 access = if (a == null) Accessibility() else Accessibility(
                     a.optInt("size", 2), a.optBoolean("contrast"), a.optBoolean("bold", true), a.optBoolean("listen", true),
-                    a.optBoolean("say", true), a.optBoolean("flash"), a.optInt("hold", 1), a.optBoolean("vibrate", true),
+                    a.optBoolean("say", true), a.optBoolean("flash"), a.optInt("hold", 0), a.optBoolean("vibrate", true),
                     a.optBoolean("simple"), a.optBoolean("ring", true),
                 ),
             )

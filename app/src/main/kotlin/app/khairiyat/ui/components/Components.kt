@@ -166,8 +166,10 @@ fun BigButton(
     height: Dp = 72.dp,
     style: TextStyle = K.t.button,
     holdable: Boolean = false,
+    /** The shortest hold, whatever the setting: for Come and get me. */
+    minHoldMs: Long = 0L,
 ) {
-    val holdMs = if (holdable) K.access.holdToPress * 1000L else 0L
+    val holdMs = if (holdable) maxOf(K.access.holdToPress * 1000L, minHoldMs) else 0L
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(24.dp)
@@ -427,6 +429,8 @@ fun SideTabs(sharing: Boolean, paused: Boolean, onSwitch: () -> Unit) {
                 val fg = if (on) K.c.white else K.c.navy
                 Icon(if (!tabSharing) KIcons.Send else if (paused) KIcons.Pause else KIcons.Heart, null, tint = fg, modifier = Modifier.size(22.dp))
                 Text(stringResource(if (tabSharing) R.string.tab_share else R.string.tab_find), style = K.t.title, color = fg)
+                // Sharing is on: a green dot, so it shows from the other tab too.
+                if (tabSharing && !paused) Box(Modifier.size(10.dp).clip(CircleShape).background(K.c.green))
             }
         }
     }
@@ -438,5 +442,22 @@ fun Note(text: String, icon: ImageVector = KIcons.Sms, bg: Color = K.c.paleYello
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = K.c.navy, modifier = Modifier.size(24.dp))
         Text(text, style = K.t.small, color = K.c.navy, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Buttons side by side, or one above the other when a label wouldn't fit on one line (Urdu, large text). */
+@Composable
+fun SideBySide(gap: Dp = 12.dp, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { ms, c ->
+        val g = gap.roundToPx()
+        val w = c.maxWidth
+        val part = (w - g * (ms.size - 1)) / ms.size.coerceAtLeast(1)
+        val fits = ms.all { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) <= part }
+        val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(if (fits) part else w)) }
+        val h = if (fits) ps.maxOfOrNull { it.height } ?: 0 else ps.sumOf { it.height } + g * (ps.size - 1).coerceAtLeast(0)
+        layout(w, h) {
+            var pos = 0
+            ps.forEach { if (fits) { it.place(pos, 0); pos += part + g } else { it.place(0, pos); pos += it.height + g } }
+        }
     }
 }

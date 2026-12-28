@@ -82,13 +82,16 @@ import java.util.UUID
 /** 1.1 Opening screen. */
 @Composable
 fun LaunchScreen(nav: NavController) {
-    val s by LocalContext.current.graph.settings.flow.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val s by ctx.graph.settings.flow.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         delay(1200)
         val next = when {
             !s.setupDone -> "welcome"
             s.role == Role.FIND -> "home"
-            else -> "mum_home"
+            s.role == Role.SHARE -> "mum_home"
+            // Both: whichever tab was used last.
+            else -> ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).getString("last_home", null) ?: "mum_home"
         }
         nav.navigate(next) { popUpTo("launch") { inclusive = true } }
     }
