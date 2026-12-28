@@ -17,7 +17,7 @@
         android:textColor="@color/k_muted" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/w_exp"
         android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
-        android:background="@drawable/widget_btn_yellow" android:paddingHorizontal="10dp" android:paddingVertical="4dp"
+        android:background="@drawable/widget_chip" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:drawableStart="@drawable/ic_w_clock" android:drawablePadding="6dp" android:gravity="center_vertical"
         android:textColor="@color/k_navy" android:textSize="16sp" android:textStyle="bold" android:maxLines="1"
         android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />

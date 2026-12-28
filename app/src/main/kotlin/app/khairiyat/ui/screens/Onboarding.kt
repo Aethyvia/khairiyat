@@ -255,7 +255,7 @@ fun RoleScreen(nav: NavController, inSettings: Boolean = false) {
 
 /** A name on one of the two lists, with Remove behind a second tap, so a stray tap never drops anyone. */
 @Composable
-fun PersonRow(name: String, sub: String, onRemove: () -> Unit) {
+fun PersonRow(name: String, sub: String, onEdit: (() -> Unit)? = null, onRemove: () -> Unit) {
     var sure by remember { mutableStateOf(false) }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -264,6 +264,7 @@ fun PersonRow(name: String, sub: String, onRemove: () -> Unit) {
                 Text(if (sure) stringResource(R.string.remove_q, name) else sub, style = K.t.small, color = K.c.muted)
             }
             if (sure) Pill(stringResource(R.string.cancel), null, { sure = false }, bg = K.c.lilac)
+            else if (onEdit != null) Pill(stringResource(R.string.edit), null, onEdit, bg = K.c.lilac)
             Pill(stringResource(R.string.remove), KIcons.Close, { if (sure) onRemove() else sure = true }, bg = if (sure) K.c.yellow else K.c.lilac)
         }
     }
@@ -377,7 +378,7 @@ fun PeopleScreen(nav: NavController, inSettings: Boolean = false) {
         var myName by remember { mutableStateOf(s.myName) }
         KField(myName, { v -> myName = v; scope.launch { g.settings.update { it.copy(myName = v) } } }, stringResource(R.string.your_name))
         s.helpers.forEach { p ->
-            PersonRow(p.name, stringResource(R.string.can_ask)) {
+            PersonRow(p.name, stringResource(R.string.can_ask), { nav.navigate("edit_person/${p.id}") }) {
                 // Still on your other list: only stops them finding you.
                 scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(canAsk = false) } } }
             }

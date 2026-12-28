@@ -140,11 +140,11 @@ fun MumHome(nav: NavController) {
         }
         BigTile(
             if (sent) stringResource(R.string.sent) else stringResource(R.string.reached),
-            if (sent) stringResource(R.string.reached_sent, first) else stringResource(R.string.reached_sub, first),
+            if (sent) stringResource(R.string.reached_sent, first) else stringResource(R.string.tells_x, first),
             KIcons.Check, K.c.navy, K.c.yellow,
         ) { MumActions.reached(ctx); sent = true }
         // The only button that always needs a hold: it texts everyone and can't be pressed by a pocket.
-        BigTile(stringResource(R.string.come_get_me), stringResource(R.string.texts_everyone), KIcons.Warning, K.c.crimson, K.c.white, minHoldMs = 2000) {
+        BigTile(stringResource(R.string.come_get_me), stringResource(R.string.hold_2s), KIcons.Warning, K.c.crimson, K.c.white, minHoldMs = 2000) {
             nav.navigate("countdown")
         }
     }

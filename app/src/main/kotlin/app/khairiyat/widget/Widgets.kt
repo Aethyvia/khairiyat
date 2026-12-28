@@ -44,6 +44,7 @@ object Widgets {
         c.getSystemService(android.app.AlarmManager::class.java).setAndAllowWhileIdle(android.app.AlarmManager.RTC, at, again)
     }
     internal const val REDRAW = "app.khairiyat.widget.REDRAW"
+    private const val NAVY = 0xFF1B2260.toInt()
 
     internal fun open(c: Context, route: String, req: Int): PendingIntent = PendingIntent.getActivity(
         c, req, Intent(c, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, route)
@@ -51,11 +52,6 @@ object Widgets {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Opens the map app at their pin, named after them. */
-    internal fun maps(c: Context, name: String, at: LatLng, req: Int): PendingIntent = PendingIntent.getActivity(
-        c, req, Intent(Intent.ACTION_VIEW, Uri.parse("geo:${at.lat},${at.lng}?q=${at.lat},${at.lng}(${Uri.encode(name)})")),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
 
     /** "6 minutes ago · Battery 63%". */
     internal fun ago(c: Context, h: LastHeard): String = listOfNotNull(
@@ -87,31 +83,41 @@ object Widgets {
     internal fun expires(c: Context, h: LastHeard): String =
         c.getString(R.string.expires_in, ((java.time.Duration.between(Instant.now(), h.time.plus(SHOWN_FOR)).seconds + 59) / 60).toInt().coerceAtLeast(1))
 
-    /** Name, place, time, expiry, Ask (again), and Open in Maps once there is a location. */
+    /** Name, place, time, expiry, and the two buttons for that state. */
     internal fun answerCard(c: Context, layout: Int, p: Person?, heard: LastHeard?): RemoteViews {
         val v = RemoteViews(c.packageName, layout)
         val paused = heard?.kind == app.khairiyat.core.sms.SmsProtocol.Kind.PAUSED
         v.setTextViewText(R.id.w_name, p?.name ?: c.getString(R.string.app_name))
         v.setTextViewText(R.id.w_place, when {
-            p != null && paused -> c.getString(R.string.n_paused, p.name)
+            p != null && paused -> c.getString(R.string.paused_sharing)
             heard?.at != null -> heard.placeName?.replaceFirstChar { it.uppercase() } ?: c.getString(R.string.place_on_map)
-            p != null -> c.getString(R.string.wheres_x, p.name)
             else -> c.getString(R.string.not_asked_yet)
         })
         v.setTextViewText(R.id.w_ago, when {
-            paused -> heard?.backAt?.let { c.getString(R.string.n_paused_text, it) } ?: c.getString(R.string.n_paused_text2)
+            paused -> heard?.backAt?.let { c.getString(R.string.back_at, it) } ?: ""
             heard?.at != null -> ago(c, heard)
             else -> ""
         })
+        v.setViewVisibility(R.id.w_ago, if (paused || heard?.at != null) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.w_exp, if (heard?.at != null) View.VISIBLE else View.GONE)
         if (heard?.at != null) v.setTextViewText(R.id.w_exp, expires(c, heard))
-        v.setTextViewText(R.id.w_ask, c.getString(if (heard != null) R.string.ask_again else R.string.ask))
-        val answer = if (p != null && heard?.at != null) "answer/${p.id}" else "home"
-        v.setOnClickPendingIntent(R.id.w_root, open(c, answer, 912))
+        v.setOnClickPendingIntent(R.id.w_root, open(c, if (p != null && heard?.at != null) "answer/${p.id}" else "home", 912))
         v.setOnClickPendingIntent(R.id.w_ask, open(c, if (p != null) "ask/${p.id}" else "home", 910))
-        val at = heard?.at
-        v.setViewVisibility(R.id.w_map, if (p != null && at != null) View.VISIBLE else View.GONE)
-        if (p != null && at != null) v.setOnClickPendingIntent(R.id.w_map, maps(c, p.name, at, 913))
+        val answered = p != null && heard?.at != null
+        // Answered: Ask again (light) and View (dark). Before that: Ask (dark) and Follow (light), as on the app's cards.
+        v.setTextViewText(R.id.w_ask, c.getString(if (heard != null) R.string.ask_again else R.string.ask))
+        v.setInt(R.id.w_ask, "setBackgroundResource", if (answered) R.drawable.widget_btn_lilac else R.drawable.widget_btn_navy)
+        v.setTextColor(R.id.w_ask, if (answered) NAVY else android.graphics.Color.WHITE)
+        v.setTextViewCompoundDrawablesRelative(R.id.w_ask, if (answered) R.drawable.ic_w_send_navy else R.drawable.ic_w_send, 0, 0, 0)
+        v.setTextViewText(R.id.w_map, c.getString(if (answered) R.string.view else R.string.follow))
+        v.setInt(R.id.w_map, "setBackgroundResource", if (answered) R.drawable.widget_btn_navy else R.drawable.widget_btn_lilac)
+        v.setTextColor(R.id.w_map, if (answered) android.graphics.Color.WHITE else NAVY)
+        v.setTextViewCompoundDrawablesRelative(R.id.w_map, if (answered) R.drawable.ic_w_eye else R.drawable.ic_w_map_navy, 0, 0, 0)
+        v.setViewVisibility(R.id.w_map, if (p != null) View.VISIBLE else View.GONE)
+        // Follow from a widget skips the one-time explanation only once it has been seen in the app.
+        val explained = c.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean("follow_explained", false)
+        if (p != null) v.setOnClickPendingIntent(R.id.w_map,
+            open(c, if (answered) "answer/${p.id}" else if (explained) "follow/${p.id}" else "home", 913))
         return v
     }
 }

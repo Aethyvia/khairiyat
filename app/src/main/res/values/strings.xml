@@ -106,7 +106,6 @@
     <string name="country">Country</string>
     <string name="search_country">Search country or code</string>
     <string name="add_error">Please fill in the name and the full phone number.</string>
-    <string name="wheres_x">Where\'s %1$s?</string>
     <string name="ask_x">Ask %1$s</string>
     <string name="place_on_map">Their place</string>
     <string name="not_asked_yet">Not asked yet</string>
@@ -168,10 +167,8 @@
     <string name="names_more">%1$s, %2$s and %3$d more</string>
     <string name="help_still_works">Come and get me still works</string>
     <string name="reached">I\'ve reached</string>
-    <string name="reached_sub">Tells %1$s where you are</string>
     <string name="reached_sent">%1$s is being told where you are</string>
     <string name="come_get_me">Come and get me</string>
-    <string name="texts_everyone">Texts everyone you chose</string>
     <string name="pause_sharing">Pause sharing</string>
     <string name="resume_sharing">Start sharing again</string>
     <string name="find_family">Find my family</string>
@@ -285,7 +282,6 @@
     <string name="tab_share">My sharing</string>
     <string name="n_reached">%1$s reached %2$s</string>
     <string name="n_low_battery">%1$s\'s battery is low (%2$d%%)</string>
-    <string name="follow_x">Follow %1$s for 30 min</string>
     <string name="updated_now">Updated just now</string>
     <string name="feat_package">Free app. Uses your texts: a message package is needed.</string>
     <string name="texts_cost_note">Answers are normal texts from this phone. Being followed sends one short text a minute, for up to 30 minutes. A message package is needed.</string>
@@ -328,4 +324,22 @@
     <string name="follow_sheet">%1$s\'s phone texts you every 1 to 5 minutes. It can use up to 24 of %1$s\'s texts.</string>
     <string name="start_following">Start following</string>
     <string name="last_activity">%1$s asked at %2$s and got %3$s</string>
+    <string name="where_are_they">Where are they?</string>
+    <string name="not_asked_recently">Not asked recently</string>
+    <string name="paused_sharing">Paused sharing</string>
+    <string name="asked_ago">Asked %1$d min ago</string>
+    <string name="not_sent_short">Not sent</string>
+    <string name="check_signal">Check your signal</string>
+    <string name="follow_q">Follow %1$s for 30 min?</string>
+    <string name="add_first_sub">Add someone with Khairiyat on their phone.</string>
+    <string name="add_first_person">Add the first person</string>
+    <string name="tells_x">Tells %1$s</string>
+    <string name="hold_2s">Hold for 2 seconds</string>
+    <string name="pressed_at">Pressed Come and get me at %1$s</string>
+    <string name="last_sent">Last sent: %1$s at %2$s</string>
+    <string name="until_x">Until %1$s.</string>
+    <string name="following_ended">Following ended</string>
+    <string name="edit">Edit</string>
+    <string name="edit_person">Edit contact</string>
+    <string name="number_taken">%1$s already has this number</string>
 </resources>

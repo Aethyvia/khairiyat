@@ -23,6 +23,7 @@ object KIcons {
     }.build()
 
     val Listen = line("M4 9v6h4l5 4V5L8 9H4z", "M16.5 9.5a3.5 3.5 0 0 1 0 5", "M19 7a7 7 0 0 1 0 10")
+    val Eye = line("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6")
     val Back = line("M15 5l-7 7 7 7")
     val Forward = line("M9 5l7 7-7 7")
     val ArrowRight = line("M5 12h14M13 6l6 6-6 6")

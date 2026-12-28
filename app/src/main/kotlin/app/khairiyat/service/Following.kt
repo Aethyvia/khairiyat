@@ -82,6 +82,8 @@ object Following {
         val g = c.graph
         val s = g.settings.current()
         val name = g.naming.name(fix.at, s.places)
-        g.smsSender.send(to.phone, SmsProtocol.here(s.languageFor(to), name, SmsProtocol.clock(fix.time, g.zone), fix.batteryPct, fix.at, fix.accuracyM), tag = "follow:${to.id}", optional = true)
+        val sent = g.smsSender.send(to.phone, SmsProtocol.here(s.languageFor(to), name, SmsProtocol.clock(fix.time, g.zone), fix.batteryPct, fix.at, fix.accuracyM), tag = "follow:${to.id}", optional = true)
+        // Skipped over the text limit: the last one sent stays on the notification.
+        if (sent) Notifications.followSent(c, to, name, fix.time)
     }
 }

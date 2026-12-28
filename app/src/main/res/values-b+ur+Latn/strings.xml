@@ -106,7 +106,6 @@
     <string name="country">Mulk</string>
     <string name="search_country">Mulk ya code talaash karein</string>
     <string name="add_error">Meharbani kar ke naam aur poora phone number likhein.</string>
-    <string name="wheres_x">%1$s kahan hain?</string>
     <string name="ask_x">%1$s se poochein</string>
     <string name="place_on_map">Un ka maqam</string>
     <string name="not_asked_yet">Abhi nahi poocha</string>
@@ -168,10 +167,8 @@
     <string name="names_more">%1$s, %2$s aur %3$d mazeed</string>
     <string name="help_still_works">Mujhe lene aao phir bhi chalta hai</string>
     <string name="reached">Main pahunch gayi</string>
-    <string name="reached_sub">%1$s ko batata hai aap kahan hain</string>
     <string name="reached_sent">%1$s ko bataya ja raha hai</string>
     <string name="come_get_me">Mujhe lene aao</string>
-    <string name="texts_everyone">Sab chune hue logon ko message</string>
     <string name="pause_sharing">Sharing rokein</string>
     <string name="resume_sharing">Sharing dobara shuru karein</string>
     <string name="find_family">Apne ghar walon ko dhoondein</string>
@@ -187,7 +184,7 @@
     <string name="pause_1h">1 ghante ke liye</string>
     <string name="pause_tonight">Aaj raat tak</string>
     <string name="pause_morning">Kal subah tak</string>
-    <string name="back_at">%1$s tak wapas</string>
+    <string name="back_at">%1$s baje wapas</string>
     <string name="what_x_sees">Agar %1$s poochein to yeh dekhenge</string>
     <string name="pause_note">Rukne par bhi Mujhe lene aao chalta hai.</string>
     <string name="pause_now">Abhi rokein</string>
@@ -285,7 +282,6 @@
     <string name="tab_share">Meri sharing</string>
     <string name="n_reached">%1$s %2$s pahunch gaye</string>
     <string name="n_low_battery">%1$s ki battery kam hai (%2$d%%)</string>
-    <string name="follow_x">%1$s ko 30 minute dekhte rahein</string>
     <string name="updated_now">Abhi taaza</string>
     <string name="feat_package">Muft app. Aap ke messages istemal hote hain: message package chahiye.</string>
     <string name="texts_cost_note">Jawab is phone se aam message hote hain. Dekhe jane par 30 minute tak har minute ek chhota message jata hai. Message package chahiye.</string>
@@ -320,7 +316,7 @@
     <string name="mins_ago">%1$d minute pehle</string>
     <string name="hours_ago">%1$d ghante pehle</string>
     <string name="days_ago">%1$d din pehle</string>
-    <string name="follow">Dekhte rahein</string>
+    <string name="follow">30 minute dekhte rahein</string>
     <string name="view">Dekhein</string>
     <string name="expires_in">%1$d minute mein khatam</string>
     <string name="no_answer_yet">Abhi jawab nahi aaya</string>
@@ -328,4 +324,22 @@
     <string name="follow_sheet">%1$s ka phone aap ko har 1 se 5 minute mein message bhejta hai. Is mein %1$s ke 24 tak message lag sakte hain.</string>
     <string name="start_following">Dekhna shuru karein</string>
     <string name="last_activity">%1$s ne %2$s baje poocha aur %3$s mila</string>
+    <string name="where_are_they">Woh kahan hain?</string>
+    <string name="not_asked_recently">Kuch der se nahi poocha</string>
+    <string name="paused_sharing">Sharing roki hui hai</string>
+    <string name="asked_ago">%1$d minute pehle poocha</string>
+    <string name="not_sent_short">Nahi gaya</string>
+    <string name="check_signal">Signal dekhein</string>
+    <string name="follow_q">%1$s ko 30 minute dekhte rahein?</string>
+    <string name="add_first_sub">Kisi aise ko add karein jis ke phone par Khairiyat ho.</string>
+    <string name="add_first_person">Pehla shakhs add karein</string>
+    <string name="tells_x">%1$s ko batata hai</string>
+    <string name="hold_2s">2 second dabaye rakhein</string>
+    <string name="pressed_at">%1$s baje Mujhe lene aao dabaya</string>
+    <string name="last_sent">Akhri baar bheja: %1$s, %2$s baje</string>
+    <string name="until_x">%1$s tak.</string>
+    <string name="following_ended">Dekhna khatam ho gaya</string>
+    <string name="edit">Tabdeel karein</string>
+    <string name="edit_person">Rabta tabdeel karein</string>
+    <string name="number_taken">%1$s ka yehi number hai</string>
 </resources>

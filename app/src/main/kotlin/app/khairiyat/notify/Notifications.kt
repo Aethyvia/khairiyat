@@ -96,7 +96,7 @@ object Notifications {
 
     /** Mum's ongoing notification: only Khairiyat's own buttons, no Help (that stays behind the countdown). */
     fun sharing(c: Context, s: AppSettings): Notification {
-        followedBy?.let { (asker, until) -> return followed(c, asker, until) }
+        followedBy?.let { return followed(c, it) }
         val who = names(c, s.helpers.map { it.name })
         val paused = s.pausedUntil?.takeIf { it.isAfter(java.time.Instant.now()) }
         val text = if (paused != null) c.getString(R.string.paused_until, time(c, paused)) else c.getString(R.string.n_sharing_text, who).replaceFirstChar { it.uppercase() }
@@ -124,35 +124,49 @@ object Notifications {
         say(c, "$title. $text")
     }
 
-    /** Who is following her, newest first: shown on the Sharing notification instead of a notification of its own. */
-    @Volatile private var followedBy: Pair<Person, java.time.Instant>? = null
+    /** Who is following her (the newest), until when, and the last place sent: shown on the Sharing notification. */
+    private data class Followed(val asker: Person, val until: java.time.Instant, val place: String? = null, val sentAt: java.time.Instant? = null)
+    @Volatile private var followedBy: Followed? = null
 
-    private fun followed(c: Context, asker: Person, until: java.time.Instant): Notification {
-        val title = c.getString(R.string.n_live_title, asker.name)
-        val text = c.getString(R.string.n_live_text, time(c, until))
+    private fun lastSent(c: Context, f: Followed) =
+        f.sentAt?.let { c.getString(R.string.last_sent, f.place ?: c.getString(R.string.your_place), time(c, it)) }
+
+    private fun followed(c: Context, f: Followed): Notification {
+        val title = c.getString(R.string.n_live_title, f.asker.name)
+        val text = listOfNotNull(c.getString(R.string.until_x, time(c, f.until)), lastSent(c, f)).joinToString(" ")
         // Stop asks to unlock first, so someone else holding the phone can't end it.
-        val stop = NotificationCompat.Action.Builder(0, c.getString(R.string.stop), action(c, ActionReceiver.STOP_SHARE, 32, asker.id))
+        val stop = NotificationCompat.Action.Builder(0, c.getString(R.string.stop), action(c, ActionReceiver.STOP_SHARE, 32, f.asker.id))
             .setAuthenticationRequired(true).build()
         // The alerts channel, made silent: it shows with other alerts, not down in the quiet section.
-        return base(c, CH_ALERTS, title, text).about(asker)
+        return base(c, CH_ALERTS, title, text).about(f.asker)
             .setOngoing(true).setSilent(true).setAutoCancel(false).setContentIntent(open(c, "mum_home", 30))
-            .addAction(0, c.getString(R.string.listen), listen(c, "$title. $text", 33))
             .addAction(stop)
-            .addAction(0, c.getString(R.string.call_x, asker.name), dial(c, asker.phone, 31))
+            .addAction(0, c.getString(R.string.call_x, f.asker.name), dial(c, f.asker.phone, 31))
             .build()
     }
 
     /** Being followed: the "asked" notification turns into the Sharing one, which says who and until when. */
     fun beingWatched(c: Context, asker: Person, until: java.time.Instant) {
-        followedBy = asker to until
+        followedBy = Followed(asker, until)
         NotificationManagerCompat.from(c).cancel(askedId(asker))
         post(c, SHARING_ID, sharing(c, c.graph.settings.flow.value))
         say(c, c.getString(R.string.n_live_title, asker.name) + ". " + c.getString(R.string.n_live_text, time(c, until)))
     }
 
+    /** Each text sent while followed: "Last sent: Gulberg V at 3:05 pm". */
+    fun followSent(c: Context, asker: Person, place: String?, at: java.time.Instant) {
+        val f = followedBy?.takeIf { it.asker.id == asker.id } ?: return
+        followedBy = f.copy(place = place, sentAt = at)
+        post(c, SHARING_ID, sharing(c, c.graph.settings.flow.value))
+    }
+
     // shortcut: with two people following at once, the notification names only the newest; fine until families do that often.
     fun watchEnded(c: Context, asker: Person) {
-        if (followedBy?.first?.id == asker.id) followedBy = null
+        val f = followedBy?.takeIf { it.asker.id == asker.id }
+        if (f != null) followedBy = null
+        // "Following ended", quietly, in the place the "asked" notification was.
+        post(c, askedId(asker), base(c, CH_ALERTS, c.getString(R.string.following_ended), f?.let { lastSent(c, it) } ?: asker.name)
+            .about(asker).setSilent(true).setTimeoutAfter(Duration.ofHours(1).toMillis()).setContentIntent(open(c, "mum_home", 34)).build())
         // Still followed by someone: show plain sharing. Otherwise the service stops and takes the notification with it.
         if (app.khairiyat.service.Following.active()) post(c, SHARING_ID, sharing(c, c.graph.settings.flow.value))
     }

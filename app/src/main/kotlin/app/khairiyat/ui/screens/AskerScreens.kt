@@ -38,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -69,8 +71,6 @@ import app.khairiyat.ui.components.Radar
 import app.khairiyat.ui.components.Step
 import app.khairiyat.ui.components.SideTabs
 import app.khairiyat.ui.components.SideBySide
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import app.khairiyat.ui.components.TopBar
 import app.khairiyat.ui.theme.K
 import app.khairiyat.ui.theme.KIcons
@@ -102,7 +102,7 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
     LaunchedEffect(Unit) { prefs.edit { putString("last_home", "home") } }
     var explain by remember { mutableStateOf<Person?>(null) }
     val follow = { p: Person -> if (prefs.getBoolean("follow_explained", false)) vm.ask(p, true) else explain = p }
-    val helpFor = help?.takeIf { Duration.between(it.receivedAt, nowT) < Duration.ofHours(2) }?.personId
+    val urgent = help?.takeIf { Duration.between(it.receivedAt, nowT) < Duration.ofHours(2) }
     KScreen {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo(); Box(Modifier.weight(1f))
@@ -112,41 +112,44 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
             nav.navigate("mum_home") { popUpTo("home") { inclusive = true }; launchSingleTop = true }
         }
         if (s.finds.isEmpty()) {
-            Text(stringResource(R.string.add_first), style = K.t.h1, color = K.c.navy)
-            BigButton(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") })
+            Text(stringResource(R.string.add_first), style = K.t.hero, color = K.c.navy)
+            Text(stringResource(R.string.add_first_sub), style = K.t.body1, color = K.c.navy)
+            BigButton(stringResource(R.string.add_first_person), KIcons.Plus, { nav.navigate("add_person") })
         } else {
+            Text(stringResource(R.string.where_are_they), style = K.t.hero, color = K.c.navy)
             val rank = { p: Person ->
                 when {
-                    p.id == helpFor -> 0
+                    p.id == urgent?.personId -> 0
                     asks[p.id]?.phase == Phase.LIVE -> 1
                     app.khairiyat.widget.Widgets.shown(heard[p.id], nowT)?.at != null -> 2
                     else -> 3
                 }
             }
-            s.finds.sortedBy(rank).forEach { p -> PersonCard(nav, vm, p, asks[p.id], heard[p.id], p.id == helpFor, nowT, follow) }
+            s.finds.sortedBy(rank).forEach { p ->
+                PersonCard(nav, vm, p, asks[p.id], heard[p.id], urgent?.takeIf { it.personId == p.id }, nowT, follow)
+            }
             Pill(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") }, bg = K.c.paleYellow)
         }
     }
     explain?.let { p ->
-        AlertDialog(
-            onDismissRequest = { explain = null },
-            title = { Text(stringResource(R.string.follow_x, p.name), style = K.t.h2, color = K.c.navy) },
-            text = { Text(stringResource(R.string.follow_sheet, p.name), style = K.t.body1, color = K.c.navy) },
-            confirmButton = {
-                TextButton({ prefs.edit { putBoolean("follow_explained", true) }; explain = null; vm.ask(p, true) }) {
-                    Text(stringResource(R.string.start_following), style = K.t.title, color = K.c.navy)
-                }
-            },
-            dismissButton = { TextButton({ explain = null }) { Text(stringResource(R.string.cancel), style = K.t.title, color = K.c.muted) } },
-            containerColor = K.c.white,
-        )
+        androidx.compose.ui.window.Dialog({ explain = null }) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(K.c.white).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(stringResource(R.string.follow_q, p.name), style = K.t.h2, color = K.c.navy)
+                Text(stringResource(R.string.follow_sheet, p.name), style = K.t.body1, color = K.c.navy)
+                BigButton(stringResource(R.string.start_following), KIcons.Directions, {
+                    prefs.edit { putBoolean("follow_explained", true) }; explain = null; vm.ask(p, true)
+                }, height = 60.dp)
+                BigButton(stringResource(R.string.cancel), null, { explain = null }, bg = K.c.lilac, fg = K.c.navy, height = 56.dp)
+            }
+        }
     }
 }
 
 /** One person on the home screen: what's happening with them now, and the buttons for it. */
 @Composable
 private fun PersonCard(nav: NavController, vm: AskViewModel, p: Person, u: app.khairiyat.ui.AskUi?, last: app.khairiyat.data.LastHeard?,
-                       needsHelp: Boolean, nowT: Instant, follow: (Person) -> Unit) {
+                       help: app.khairiyat.data.HelpCall?, nowT: Instant, follow: (Person) -> Unit) {
     val ctx = LocalContext.current
     val status = ctx.graph.smsSender.status.collectAsStateWithLifecycle().value["ask:${p.id}"]
     val haptics = LocalHapticFeedback.current
@@ -154,81 +157,87 @@ private fun PersonCard(nav: NavController, vm: AskViewModel, p: Person, u: app.k
     val call = { MumActions.call(ctx, p.phone) }
     val h = app.khairiyat.widget.Widgets.shown(last, nowT)
     val shownFor = app.khairiyat.widget.Widgets.SHOWN_FOR
-    if (needsHelp) {
-        Card(bg = K.c.crimson) {
-            CardHead(p.name, stringResource(R.string.needs_you, p.name), null, onDark = true)
+    val battery = { pct: Int? -> pct?.let { ctx.getString(R.string.battery_x, it) } }
+    if (help != null) {
+        PersonBox(K.c.crimson) {
+            CardHead(p.name, stringResource(R.string.needs_you, p.name), help.reply.timeText?.let { stringResource(R.string.pressed_at, it) },
+                urgent = true)
+            help.reply.placeName?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, style = K.t.h1, color = K.c.white) }
             SideBySide {
-                BigButton(stringResource(R.string.view), KIcons.Warning, { nav.navigate("help/${p.id}") }, bg = K.c.white, fg = K.c.crimson, height = 60.dp)
-                BigButton(stringResource(R.string.call), KIcons.Call, call, bg = K.c.yellow, fg = K.c.navy, height = 60.dp)
+                BigButton(stringResource(R.string.call_x, p.name), KIcons.Call, call, bg = K.c.white, fg = K.c.crimson, height = 60.dp)
+                BigButton(stringResource(R.string.view), KIcons.Eye, { nav.navigate("help/${p.id}") }, bg = K.c.white, fg = K.c.crimson, height = 60.dp)
             }
         }
         return
     }
-    Card {
+    val paused = u?.phase != Phase.LIVE && u?.phase != Phase.ASKING && h?.kind == SmsProtocol.Kind.PAUSED
+    PersonBox(if (paused) K.c.lilac else K.c.white) {
         when {
             u?.phase == Phase.LIVE -> {
                 val left = u.liveEndsAt?.let { Duration.between(nowT, it).toMinutes().coerceAtLeast(1) } ?: 0
-                CardHead(p.name, u.placeName ?: stringResource(R.string.place_on_map), stringResource(R.string.live_left, left.toInt()))
+                val ago = u.fix?.time?.let { Duration.between(it, nowT).toMinutes() } ?: 0
+                CardHead(p.name, null, listOfNotNull(
+                    if (ago < 1) stringResource(R.string.updated_now) else stringResource(R.string.updated_ago, ago.toInt()), battery(u.fix?.batteryPct),
+                ).joinToString(" · "))
+                Text(u.placeName?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.place_on_map), style = K.t.h1, color = K.c.navy)
+                Chip(stringResource(R.string.live_left, left.toInt()), KIcons.Directions, K.c.lilac)
                 SideBySide {
-                    BigButton(stringResource(R.string.view), KIcons.Directions, { nav.navigate("follow/${p.id}") }, height = 60.dp)
-                    BigButton(stringResource(R.string.stop), KIcons.Close, { vm.stop(p.id) }, bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
+                    BigButton(stringResource(R.string.view), KIcons.Eye, { nav.navigate("follow/${p.id}") }, height = 60.dp)
+                    BigButton(stringResource(R.string.stop_watching), null, { vm.stop(p.id) }, bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
                 }
             }
             u?.phase == Phase.ASKING && status == Delivery.FAILED -> {
-                CardHead(p.name, stringResource(R.string.not_sent), null, warn = true)
+                CardHead(p.name, stringResource(R.string.not_sent_short), stringResource(R.string.check_signal), warn = true)
                 BigButton(stringResource(R.string.try_again), KIcons.Send, { vm.ask(p, u.follow) }, height = 60.dp)
             }
             u?.phase == Phase.ASKING -> {
-                val sub = when (status) {
-                    Delivery.DELIVERED -> stringResource(R.string.delivered_to, p.name)
-                    Delivery.SENT -> stringResource(R.string.sent_at, Notifications.time(ctx, u.startedAt))
-                    else -> stringResource(R.string.sending_now)
-                }
-                CardHead(p.name, stringResource(R.string.asking_x, p.name), sub)
+                CardHead(p.name, stringResource(R.string.asking_x, p.name), null)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), color = K.c.navy, strokeWidth = 2.dp)
                     Text(stringResource(R.string.can_take_minute), style = K.t.small, color = K.c.muted)
                 }
+                Text(when (status) {
+                    Delivery.DELIVERED -> stringResource(R.string.delivered_to, p.name)
+                    Delivery.SENT -> stringResource(R.string.sent_at, Notifications.time(ctx, u.startedAt))
+                    else -> stringResource(R.string.sending_now)
+                }, style = K.t.small, color = K.c.navy)
             }
             // No reply in 5 minutes: shown as long as an answer would be, then back to Ask.
             u?.phase == Phase.NO_REPLY && u.startedAt.plus(Duration.ofMinutes(5)).plus(shownFor).isAfter(nowT) -> {
-                CardHead(p.name, stringResource(R.string.no_answer_yet), null)
+                CardHead(p.name, stringResource(R.string.no_answer_yet),
+                    stringResource(R.string.asked_ago, Duration.between(u.startedAt, nowT).toMinutes().toInt()))
                 SideBySide {
-                    BigButton(stringResource(R.string.call), KIcons.Call, call, height = 60.dp)
-                    BigButton(stringResource(R.string.ask_again), KIcons.Send, ask, bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
-                }
-            }
-            h?.kind == SmsProtocol.Kind.PAUSED -> {
-                CardHead(p.name, stringResource(R.string.n_paused, p.name),
-                    h.backAt?.let { stringResource(R.string.n_paused_text, it) } ?: stringResource(R.string.n_paused_text2))
-                SideBySide {
-                    BigButton(stringResource(R.string.call), KIcons.Call, call, height = 60.dp)
+                    BigButton(stringResource(R.string.call_x, p.name), KIcons.Call, call, height = 60.dp)
                     BigButton(stringResource(R.string.ask_again), null, ask, bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
                 }
+            }
+            paused && h != null -> {
+                CardHead(p.name, stringResource(R.string.paused_sharing), h.backAt?.let { stringResource(R.string.back_at, it) })
+                Text(stringResource(R.string.paused_explain), style = K.t.body1, color = K.c.navy)
+                BigButton(stringResource(R.string.call_x, p.name), KIcons.Call, call, height = 60.dp)
+                // Not in the mockup: without it, asking again waits 10 minutes for the card to clear.
+                BigButton(stringResource(R.string.ask_again), null, ask, bg = K.c.white, fg = K.c.navy, height = 56.dp)
             }
             h != null && h.at == null && (h.kind == SmsProtocol.Kind.HERE || h.kind == SmsProtocol.Kind.LAST_KNOWN) -> {
                 CardHead(p.name, stringResource(R.string.their_location_off, p.name), null)
                 BigButton(stringResource(R.string.call_x, p.name), KIcons.Call, call, height = 60.dp)
             }
             h?.at != null -> {
-                CardHead(p.name, h.placeName?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.place_on_map),
-                    listOfNotNull(app.khairiyat.widget.Widgets.since(ctx, h.time), h.batteryPct?.let { stringResource(R.string.battery_x, it) }).joinToString(" · "))
+                CardHead(p.name, null, listOfNotNull(app.khairiyat.widget.Widgets.since(ctx, h.time), battery(h.batteryPct)).joinToString(" · "))
+                Text(h.placeName?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.place_on_map), style = K.t.h1, color = K.c.navy)
                 val secs = Duration.between(nowT, h.time.plus(shownFor)).seconds
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(K.c.paleYellow).padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(KIcons.Clock, null, tint = K.c.navy, modifier = Modifier.size(24.dp))
-                    Text(stringResource(R.string.expires_in, ((secs + 59) / 60).toInt().coerceAtLeast(1)), style = K.t.title, color = K.c.navy)
-                }
-                BigButton(stringResource(R.string.view), KIcons.Forward, { nav.navigate("answer/${p.id}") }, height = 60.dp)
+                Chip(stringResource(R.string.expires_in, ((secs + 59) / 60).toInt().coerceAtLeast(1)), KIcons.Clock, Color(0xFFFFF1C2), big = true)
+                BigButton(stringResource(R.string.view), KIcons.Eye, { nav.navigate("answer/${p.id}") }, height = 60.dp)
                 SideBySide {
-                    BigButton(stringResource(R.string.ask_again), null, ask, bg = K.c.yellow, fg = K.c.navy, height = 60.dp)
+                    BigButton(stringResource(R.string.ask_again), null, ask, bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
                     BigButton(stringResource(R.string.follow), null, { follow(p) }, bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
                 }
             }
             else -> {
-                // Faintly, where they were last time: the answer itself ran out.
-                val was = last?.takeIf { it.at != null }?.let { stringResource(R.string.last_x, it.placeName ?: stringResource(R.string.place_on_map), Notifications.time(ctx, it.time)) }
-                CardHead(p.name, null, was)
+                // The answer ran out: back to Ask, with where they were last time.
+                val was = last?.takeIf { it.at != null }
+                CardHead(p.name, stringResource(if (was != null) R.string.not_asked_recently else R.string.not_asked_yet),
+                    was?.let { stringResource(R.string.last_x, it.placeName ?: stringResource(R.string.place_on_map), Notifications.time(ctx, it.time)) })
                 SideBySide {
                     BigButton(stringResource(R.string.ask), KIcons.Send, ask, height = 60.dp)
                     BigButton(stringResource(R.string.follow), KIcons.Directions, { follow(p) }, bg = K.c.lilac, fg = K.c.navy, height = 60.dp)
@@ -238,15 +247,34 @@ private fun PersonCard(nav: NavController, vm: AskViewModel, p: Person, u: app.k
     }
 }
 
+/** A card shaped like a speech bubble, as in the design. */
 @Composable
-private fun CardHead(name: String, line: String?, sub: String?, onDark: Boolean = false, warn: Boolean = false) {
-    val fg = if (onDark) K.c.white else K.c.navy
+private fun PersonBox(bg: Color, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp, 28.dp, 28.dp, 8.dp)).background(bg).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+
+@Composable
+private fun Chip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, big: Boolean = false) {
+    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(bg).padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = K.c.navy, modifier = Modifier.size(24.dp))
+        Text(text, style = if (big) K.t.title.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold) else K.t.small, color = K.c.navy)
+    }
+}
+
+/** Their initial, their name (or "Ali needs you"), what's happening, and a smaller line under it. */
+@Composable
+private fun CardHead(name: String, line: String?, sub: String?, urgent: Boolean = false, warn: Boolean = false) {
+    val fg = if (urgent) K.c.white else K.c.navy
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(name, bg = if (onDark) K.c.white else K.c.yellow, size = 52.dp)
+        Avatar(name, bg = if (urgent) K.c.white else K.c.yellow, size = 56.dp)
         Column(Modifier.weight(1f)) {
-            Text(name, style = K.t.h2, color = fg)
-            line?.let { Text(it, style = K.t.title, color = if (warn) K.c.crimson else fg) }
-            sub?.let { Text(it, style = K.t.small, color = if (onDark) K.c.white else K.c.muted) }
+            if (urgent) Text(line ?: name, style = K.t.h2, color = fg)
+            else {
+                Text(name, style = K.t.title, color = fg)
+                line?.let { Text(it, style = K.t.body1, color = if (warn) K.c.crimson else fg) }
+            }
+            sub?.let { Text(it, style = K.t.small, color = if (urgent) Color(0xFFFFE3EC) else K.c.muted) }
         }
     }
 }
@@ -262,7 +290,7 @@ fun FindListScreen(nav: NavController) {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
         s.finds.forEach { p ->
-            PersonRow(p.name, p.phone) {
+            PersonRow(p.name, p.phone, { nav.navigate("edit_person/${p.id}") }) {
                 // Still on your other list: only stops you asking them.
                 scope.launch { g.settings.update { st -> st.dropFrom(p.id) { it.copy(findable = false) } } }
             }
@@ -271,17 +299,19 @@ fun FindListScreen(nav: NavController) {
     }
 }
 
-/** Add someone to ask: their name and number. */
+/** Add someone to ask: their name and number. With [editId], changes someone already saved, on either list. */
 @Composable
-fun AddPersonScreen(nav: NavController, setup: Boolean) {
+fun AddPersonScreen(nav: NavController, setup: Boolean, editId: String? = null) {
     val g = LocalContext.current.graph
-    val s by g.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<Int?>(null) }
+    val editing = editId?.let { id -> g.settings.flow.value.people.firstOrNull { it.id == id } }
+    var name by remember { mutableStateOf(editing?.name ?: "") }
+    var phone by remember { mutableStateOf(editing?.phone ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val badInput = stringResource(R.string.add_error)
+    val ctx = LocalContext.current
     val pick = rememberContactPicker { n, p -> name = n; phone = app.khairiyat.core.model.Phones.full(p) ?: p }
-    val title = stringResource(R.string.add_person)
+    val title = stringResource(if (editing != null) R.string.edit_person else R.string.add_person)
     KScreen {
         TopBar({ nav.popBackStack() }, title)
         Text(title, style = K.t.h1, color = K.c.navy)
@@ -289,17 +319,31 @@ fun AddPersonScreen(nav: NavController, setup: Boolean) {
         KField(name, { name = it }, stringResource(R.string.their_name))
         Text(stringResource(R.string.their_number), style = K.t.body1, color = K.c.navy)
         PhoneField(phone) { phone = it }
-        error?.let { Note(stringResource(it), KIcons.Warning) }
+        error?.let { Note(it, KIcons.Warning) }
         BigButton(stringResource(R.string.save), KIcons.Check, {
             val full = app.khairiyat.core.model.Phones.full(phone)
-            if (name.isBlank() || full == null) { error = R.string.add_error; return@BigButton }
+            if (name.isBlank() || full == null) { error = badInput; return@BigButton }
+            val st0 = g.settings.flow.value
+            if (editing != null) {
+                // Two people on one number would get each other's answers.
+                st0.people.firstOrNull { it.id != editing.id && app.khairiyat.core.model.Phones.same(it.phone, full) }
+                    ?.let { error = ctx.getString(R.string.number_taken, it.name); return@BigButton }
+            }
             scope.launch {
                 g.settings.update { st ->
-                    val same = st.people.firstOrNull { app.khairiyat.core.model.Phones.same(it.phone, phone) }
-                    st.copy(people = if (same != null) st.people.map {
-                        if (it.id == same.id) it.copy(findable = true) else it
-                    } else st.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), full, canAsk = false,
-                        findable = true))
+                    if (editing != null) st.copy(people = st.people.map {
+                        if (it.id != editing.id) it
+                        // A new number may be a new phone: what was learned about the old one (its language, silent texts) starts over.
+                        else if (app.khairiyat.core.model.Phones.same(it.phone, full)) it.copy(name = name.trim())
+                        else it.copy(name = name.trim(), phone = full, language = null, silentTexts = null)
+                    })
+                    else {
+                        val same = st.people.firstOrNull { app.khairiyat.core.model.Phones.same(it.phone, phone) }
+                        st.copy(people = if (same != null) st.people.map {
+                            if (it.id == same.id) it.copy(findable = true) else it
+                        } else st.people + Person(java.util.UUID.randomUUID().toString(), name.trim(), full, canAsk = false,
+                            findable = true))
+                    }
                 }
                 if (setup) nav.navigate("perms") else nav.popBackStack()
             }

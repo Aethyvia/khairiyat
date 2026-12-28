@@ -126,6 +126,7 @@ fun AppNav(deepLink: String?, consumed: () -> Unit) {
         composable("add_person?setup={setup}", listOf(navArgument("setup") { type = NavType.BoolType; defaultValue = false })) {
             AddPersonScreen(nav, it.arguments?.getBoolean("setup") ?: false)
         }
+        composable("edit_person/{id}") { AddPersonScreen(nav, setup = false, editId = it.arguments?.getString("id")) }
         composable("ask/{id}") { AskFlow(nav, it.arguments?.getString("id") ?: "", ask, follow = false) }
         composable("follow/{id}") { AskFlow(nav, it.arguments?.getString("id") ?: "", ask, follow = true) }
         composable("answer/{id}") { AnswerScreen(nav, it.arguments?.getString("id") ?: "", ask) }
