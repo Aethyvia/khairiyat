@@ -41,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -128,7 +130,7 @@ fun AskerHome(nav: NavController, vm: AskViewModel) {
             s.finds.sortedBy(rank).forEach { p ->
                 PersonCard(nav, vm, p, asks[p.id], heard[p.id], urgent?.takeIf { it.personId == p.id }, nowT, follow)
             }
-            Pill(stringResource(R.string.add_person), KIcons.Plus, { nav.navigate("add_person") }, bg = K.c.paleYellow)
+            AddSomeone { nav.navigate("add_person") }
         }
     }
     explain?.let { p ->
@@ -244,6 +246,27 @@ private fun PersonCard(nav: NavController, vm: AskViewModel, p: Person, u: app.k
                 }
             }
         }
+    }
+}
+
+/** Add someone: full width, outlined with a dashed line, under the cards. */
+@Composable
+private fun AddSomeone(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    val line = K.c.navy
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
+        .drawBehind {
+            val w = 2.dp.toPx()
+            drawRoundRect(line, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx() - w / 2),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w,
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+        }
+        .clickable(onClick = onClick).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Icon(KIcons.Plus, null, tint = K.c.navy, modifier = Modifier.size(24.dp))
+        Text(stringResource(R.string.add_person), style = K.t.title, color = K.c.navy)
     }
 }
 
